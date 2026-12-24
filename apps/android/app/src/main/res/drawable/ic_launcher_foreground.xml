@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lower-case "f" from Manrope ExtraBold (OFL), centred in the adaptive icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M49.69 72V45.65Q49.69 44.64 49.74 43.37Q49.79 42.1 50.14 40.8Q50.5 39.5 51.45 38.45Q52.68 37.08 54.11 36.58Q55.54 36.07 56.89 36.04Q58.24 36 59.19 36H62.47V41.39H59.44Q57.87 41.39 57.11 42.18Q56.35 42.98 56.35 44.08V72ZM45.53 50.69V45.55H62.47V50.69Z" />
+</vector>

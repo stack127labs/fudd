@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  .cap{font:700 13px/1.3 var(--font-sans);color:var(--foreground);margin:0 4px 2px}
+  .sub{font:400 12px/1.4 var(--font-sans);color:var(--muted-foreground);margin:0 4px 8px}
+  .scroll{overflow-x:auto}
+  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px 16px;margin-top:24px}
+
+  .app{
+    --bg:#FFFBF9;--editor:#FFEEE5;--card:#FFE4D6;--tonal:#FFDBCB;--key:#FCEDE5;
+    --ink:#241915;--mute:#8A756B;--line:#F3E3DA;--brand:#F25C05;--danger:#B3261E;--danger-bg:#FFDAD4;
+    background:var(--bg);color:var(--ink);font-family:Manrope,var(--font-sans);font-variant-numeric:tabular-nums;
+    border:1px solid color-mix(in srgb,var(--foreground) 16%,transparent);border-radius:16px;overflow:hidden;
+  }
+  .app svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .browser{min-width:696px}
+  .chrome{height:34px;background:#F4E6DE;display:flex;align-items:center;gap:6px;padding:0 14px}
+  .chrome i{width:10px;height:10px;border-radius:50%;background:#DDC4B7;display:block}
+  .chrome span{margin-left:12px;height:20px;flex:1;max-width:260px;border-radius:10px;background:#FFFBF9;font-size:11px;font-weight:600;color:var(--mute);display:flex;align-items:center;padding:0 12px}
+  .top{display:flex;align-items:center;padding:14px 20px;gap:12px}
+  .logo{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:800;flex:1}
+  .logo b{width:28px;height:28px;border-radius:9px;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:17px;font-weight:800}
+  .month{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:800}
+  .month svg{color:var(--mute);width:16px;height:16px}
+  .acts{flex:1;display:flex;justify-content:flex-end;gap:8px}
+  .btn{height:36px;padding:0 16px;border-radius:18px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;white-space:nowrap}
+  .btn.ghost{background:var(--key)}
+  .btn.brand{background:var(--brand);color:#fff}
+  .btn.text{color:var(--mute)}
+  .btn.del{background:var(--danger-bg);color:var(--danger)}
+  .btn svg{width:16px;height:16px}
+  .body{display:flex;gap:16px;padding:0 20px 20px;align-items:flex-start}
+  .left{width:240px;flex:none}
+  .right{flex:1;min-width:0}
+  .sum{padding:18px 20px;border-radius:24px;background:var(--card)}
+  .sum .big{font-size:32px;font-weight:800;letter-spacing:-1px;line-height:1.05}
+  .sum .lbl{font-size:12px;font-weight:600;color:#7A5E51;margin-top:2px}
+  .stack{display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden;margin-top:12px}
+  .stack i{display:block;height:100%;background:var(--c)}
+  .facts{display:flex;gap:14px;margin-top:10px;font-size:11px;font-weight:700;color:#5A4136}
+  .h{font-size:12px;font-weight:700;color:var(--mute);padding:16px 4px 4px}
+  .cat{display:flex;align-items:center;gap:10px;height:40px;padding:0 4px}
+  .dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:14px;flex:none;background:color-mix(in srgb,var(--c) 20%,#fff)}
+  .cat .mid{flex:1;min-width:0}
+  .nm{font-size:13px;font-weight:700;line-height:1.2}
+  .track{height:4px;border-radius:2px;background:var(--line);margin-top:4px}
+  .track i{display:block;height:100%;border-radius:2px;background:var(--c)}
+  .cat .amt{text-align:right;font-size:13px;font-weight:800;line-height:1.2}
+  .cat .amt small{display:block;font-size:10px;font-weight:600;color:var(--mute)}
+
+  .filters{display:flex;gap:6px;flex-wrap:wrap}
+  .f{height:30px;padding:0 12px;border-radius:15px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px;background:var(--key);white-space:nowrap}
+  .f.on{background:var(--ink);color:#fff}
+  .day{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--mute);padding:16px 10px 4px}
+  .day b{color:var(--ink);font-weight:800}
+  .row{display:flex;align-items:center;gap:12px;height:48px;padding:0 10px;border-radius:14px}
+  .row.hover{background:var(--key)}
+  .row .mid{flex:1;min-width:0}
+  .row .ct{font-size:11px;font-weight:500;color:var(--mute)}
+  .row .t{font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap}
+  .row .a{font-size:15px;font-weight:800;width:64px;text-align:right}
+  .row .ic{display:flex;gap:10px;color:var(--mute);width:46px}
+  .row .ic svg{width:16px;height:16px}
+  .row .ic .d{color:var(--danger)}
+  .row:not(.hover) .ic svg{visibility:hidden}
+
+  .panel{padding:20px}
+  .panel h3{font-size:17px;font-weight:800}
+  .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .amt-in{font-size:40px;font-weight:800;letter-spacing:-1px;border-bottom:2px solid var(--brand);padding:6px 0 4px;margin-bottom:14px}
+  .amt-in i{font-style:normal;font-size:24px;font-weight:700;margin-right:4px;color:var(--mute)}
+  .lab{font-size:11px;font-weight:700;color:var(--mute);margin:0 0 6px}
+  .field{border:1.5px solid #E3C9BC;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .field svg{width:15px;height:15px;color:var(--mute)}
+  .fields{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+  .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+  .crow{display:flex;align-items:center;gap:12px;height:44px}
+  .crow .mid{flex:1}
+  .crow .ic{display:flex;gap:12px;color:var(--mute)}
+  .crow .ic svg{width:16px;height:16px}
+  .badge{font-size:10px;font-weight:700;color:#7A5E51;background:var(--key);padding:3px 8px;border-radius:9px}
+
+  .food{--c:#F0803C}.groc{--c:#6FA644}.tran{--c:#4A86D9}.rent{--c:#8E6BC1}
+  .bill{--c:#D9A520}.shop{--c:#D9588C}.heal{--c:#2FA39A}.othr{--c:#9A8F8A}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4"/></symbol>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></symbol>
+</svg>
+
+<p class="cap">7 · Web app: one page for the whole month</p>
+<p class="sub">Left side shows where the money went. Right side lists every payment. Move the mouse over a payment to edit or delete it.</p>
+<div class="scroll">
+<div class="app browser">
+  <div class="chrome"><i></i><i></i><i></i><span>fudd</span></div>
+  <div class="top">
+    <div class="logo"><b>f</b>fudd</div>
+    <div class="month"><svg><use href="#left"/></svg>December 2026<svg><use href="#right"/></svg></div>
+    <div class="acts">
+      <div class="btn ghost">Categories</div>
+      <div class="btn brand"><svg><use href="#plus"/></svg>Add payment</div>
+    </div>
+  </div>
+  <div class="body">
+    <div class="left">
+      <div class="sum">
+        <div class="big">₹42,380</div>
+        <div class="lbl">Spent in December</div>
+        <div class="stack">
+          <i class="rent" style="flex:42.5"></i><i class="groc" style="flex:17.1"></i><i class="food" style="flex:13.8"></i><i class="bill" style="flex:9.7"></i><i class="shop" style="flex:8.6"></i><i class="tran" style="flex:5.5"></i><i class="heal" style="flex:2.8"></i>
+        </div>
+        <div class="facts"><span>46 payments</span><span>₹1,766 a day</span></div>
+      </div>
+      <div class="h">By category</div>
+      <div class="cat rent"><div class="dot">🏠</div><div class="mid"><div class="nm">Rent</div><div class="track"><i style="width:100%"></i></div></div><div class="amt">₹18,000<small>42.5%</small></div></div>
+      <div class="cat groc"><div class="dot">🛒</div><div class="mid"><div class="nm">Groceries</div><div class="track"><i style="width:40.2%"></i></div></div><div class="amt">₹7,240<small>17.1%</small></div></div>
+      <div class="cat food"><div class="dot">🍔</div><div class="mid"><div class="nm">Food</div><div class="track"><i style="width:32.6%"></i></div></div><div class="amt">₹5,860<small>13.8%</small></div></div>
+      <div class="cat bill"><div class="dot">🧾</div><div class="mid"><div class="nm">Bills</div><div class="track"><i style="width:22.9%"></i></div></div><div class="amt">₹4,120<small>9.7%</small></div></div>
+      <div class="cat shop"><div class="dot">🛍️</div><div class="mid"><div class="nm">Shopping</div><div class="track"><i style="width:20.3%"></i></div></div><div class="amt">₹3,650<small>8.6%</small></div></div>
+      <div class="cat tran"><div class="dot">🚌</div><div class="mid"><div class="nm">Transport</div><div class="track"><i style="width:12.8%"></i></div></div><div class="amt">₹2,310<small>5.5%</small></div></div>
+      <div class="cat heal"><div class="dot">💊</div><div class="mid"><div class="nm">Health</div><div class="track"><i style="width:6.7%"></i></div></div><div class="amt">₹1,200<small>2.8%</small></div></div>
+    </div>
+    <div class="right">
+      <div class="filters">
+        <div class="f on">All</div><div class="f">🏠 Rent</div><div class="f">🛒 Groceries</div><div class="f">🍔 Food</div><div class="f">🧾 Bills</div><div class="f">🛍️ Shopping</div><div class="f">🚌 Transport</div><div class="f">💊 Health</div>
+      </div>
+      <div class="day"><span>24 December · Today</span><span>Day total: <b>₹1,790</b></span></div>
+      <div class="row food"><div class="dot">🍔</div><div class="mid"><div class="nm">Lunch</div><div class="ct">Food</div></div><div class="t">1:10 pm</div><div class="a">₹480</div><div class="ic"><svg><use href="#pen"/></svg><svg class="d"><use href="#trash"/></svg></div></div>
+      <div class="row groc hover"><div class="dot">🛒</div><div class="mid"><div class="nm">Vegetables</div><div class="ct">Groceries</div></div><div class="t">10:42 am</div><div class="a">₹1,250</div><div class="ic"><svg><use href="#pen"/></svg><svg class="d"><use href="#trash"/></svg></div></div>
+      <div class="row tran"><div class="dot">🚌</div><div class="mid"><div class="nm">Metro</div><div class="ct">Transport</div></div><div class="t">9:05 am</div><div class="a">₹60</div><div class="ic"><svg><use href="#pen"/></svg><svg class="d"><use href="#trash"/></svg></div></div>
+      <div class="day"><span>23 December</span><span>Day total: <b>₹1,259</b></span></div>
+      <div class="row shop"><div class="dot">🛍️</div><div class="mid"><div class="nm">Phone case</div><div class="ct">Shopping</div></div><div class="t">7:30 pm</div><div class="a">₹899</div><div class="ic"><svg><use href="#pen"/></svg><svg class="d"><use href="#trash"/></svg></div></div>
+      <div class="row food"><div class="dot">🍔</div><div class="mid"><div class="nm">Tea and snacks</div><div class="ct">Food</div></div><div class="t">4:15 pm</div><div class="a">₹220</div><div class="ic"><svg><use href="#pen"/></svg><svg class="d"><use href="#trash"/></svg></div></div>
+      <div class="row tran"><div class="dot">🚌</div><div class="mid"><div class="nm">Auto</div><div class="ct">Transport</div></div><div class="t">9:20 am</div><div class="a">₹140</div><div class="ic"><svg><use href="#pen"/></svg><svg class="d"><use href="#trash"/></svg></div></div>
+      <div class="day"><span>22 December</span><span>Day total: <b>₹2,100</b></span></div>
+      <div class="row bill"><div class="dot">🧾</div><div class="mid"><div class="nm">Electricity</div><div class="ct">Bills</div></div><div class="t">6:05 pm</div><div class="a">₹1,460</div><div class="ic"><svg><use href="#pen"/></svg><svg class="d"><use href="#trash"/></svg></div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="two">
+  <div>
+    <p class="cap">8 · Web: add / edit payment</p>
+    <p class="sub">A small window that opens over the page. Edit shows the same window with a Delete button.</p>
+    <div class="app panel">
+      <div class="hd"><h3>Add payment</h3></div>
+      <div class="amt-in"><i>₹</i>350</div>
+      <p class="lab">Category</p>
+      <div class="filters" style="margin-bottom:14px">
+        <div class="f on">🍔 Food</div><div class="f">🛒 Groceries</div><div class="f">🚌 Transport</div><div class="f">🏠 Rent</div><div class="f">🧾 Bills</div><div class="f">🛍️ Shopping</div><div class="f">💊 Health</div><div class="f">📦 Other</div>
+      </div>
+      <div class="fields">
+        <div><p class="lab">Date and time</p><div class="field"><svg><use href="#cal"/></svg>Today, 1:42 pm</div></div>
+        <div><p class="lab">Note (optional)</p><div class="field" style="color:var(--mute)"><svg><use href="#note"/></svg>Add note</div></div>
+      </div>
+      <div class="foot"><div class="btn text">Cancel</div><div class="btn brand">Save payment</div></div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">9 · Web: categories</p>
+    <p class="sub">Opens from the Categories button. Add, rename or delete categories here.</p>
+    <div class="app panel">
+      <div class="hd"><h3>Categories</h3><div class="btn ghost"><svg><use href="#plus"/></svg>New</div></div>
+      <div class="crow rent"><div class="dot">🏠</div><div class="mid nm">Rent</div><div class="ic"><svg><use href="#pen"/></svg><svg><use href="#trash"/></svg></div></div>
+      <div class="crow groc"><div class="dot">🛒</div><div class="mid nm">Groceries</div><div class="ic"><svg><use href="#pen"/></svg><svg><use href="#trash"/></svg></div></div>
+      <div class="crow food"><div class="dot">🍔</div><div class="mid nm">Food</div><div class="ic"><svg><use href="#pen"/></svg><svg><use href="#trash"/></svg></div></div>
+      <div class="crow bill"><div class="dot">🧾</div><div class="mid nm">Bills</div><div class="ic"><svg><use href="#pen"/></svg><svg><use href="#trash"/></svg></div></div>
+      <div class="crow shop"><div class="dot">🛍️</div><div class="mid nm">Shopping</div><div class="ic"><svg><use href="#pen"/></svg><svg><use href="#trash"/></svg></div></div>
+      <div class="crow othr"><div class="dot">📦</div><div class="mid nm">Other</div><span class="badge">Default</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

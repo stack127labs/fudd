@@ -1,0 +1,26 @@
+# fudd server on the homelab. A systemd user unit for `teja` (lingering is on, so it starts at
+# boot with nobody logged in). Installed copy: ~/.config/systemd/user/fudd.service.
+# Install or update it with deploy/homelab/deploy.sh. Settings come from the checkout's .env.
+[Unit]
+Description=fudd personal finance server
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv/data
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/data/projects/fudd/apps/api
+ExecStart=/usr/bin/node dist/main.js
+Environment=NODE_ENV=production
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+# It listens on the Tailscale address, which may not be up yet at boot: keep trying.
+Restart=always
+RestartSec=10
+TimeoutStopSec=20
+MemoryMax=300M
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

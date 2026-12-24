@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window background matches the dark editor colour so app start shows no flash. -->
+    <style name="Theme.Fudd" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fudd_start</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">@color/fudd_brand</item>
+    </style>
+</resources>

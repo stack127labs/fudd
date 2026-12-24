@@ -1,0 +1,16 @@
+# Copy to local.properties (git-ignored) and fill in.
+# sdk.dir=/path/to/android/sdk
+# From the emulator, the host machine is 10.0.2.2.
+fudd.apiBaseUrl=http://10.0.2.2:8787
+fudd.apiToken=replace-with-FUDD_API_TOKEN
+
+# Signing key (optional for a plain debug build, needed to publish updates).
+# Android only installs an update signed with the same key as the installed app.
+# fudd.storeFile=keystore/fudd-release.jks
+# fudd.keyAlias=fudd
+# fudd.storePassword=
+# fudd.keyPassword=
+
+# Where publish.mjs also copies each new build, over SSH: the app folder of the server the
+# phone uses. Leave out when the server runs on this machine.
+# fudd.appRemote=homelab:/srv/data/projects/fudd/apps/api/data/app
