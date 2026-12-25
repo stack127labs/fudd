@@ -127,17 +127,15 @@ export function createApp(opts: AppOptions): Hono<AppEnv> {
   /**
    * The sign-in check runs before the body arrives, and a sender can take its time over the
    * body. Whoever signed out, changed the key or deleted the key meanwhile must not see the
-   * request carried out, so the caller is checked again once the body is here. Everything a
-   * route does after this is done in the same tick. Routes without sign-in have no caller.
+   * request carried out, so the caller is checked again once the body is here.
+   *
+   * A route calls this itself, after its last `await` and with no `await` before its write:
+   * then nothing else can run between this check and the write. (Called from inside a helper
+   * that is awaited, another request could run in between.) Routes without sign-in have no caller.
    */
   const stillAllowed = (c: Context<AppEnv>): void => {
     const caller = c.get("caller");
     if (caller && !services.auth.stillAllowed(caller)) throw signInFirst();
-  };
-  const readBody = async (c: Context<AppEnv>): Promise<unknown> => {
-    const body = await readJson(c.req.raw);
-    stillAllowed(c);
-    return body;
   };
 
   // Sign-in for /api and /mcp. The web app's pages and files hold no data and are served to anyone.
@@ -151,24 +149,27 @@ export function createApp(opts: AppOptions): Hono<AppEnv> {
 
   app.get("/api/health", (c) => c.json({ ok: true }));
 
-  registerAccountRoutes(app, { services, readBody, trustProxy: opts.trustProxy ?? false, version: opts.version });
+  registerAccountRoutes(app, { services, stillAllowed, trustProxy: opts.trustProxy ?? false, version: opts.version });
 
   // Categories
   app.get("/api/categories", (c) => c.json({ categories: services.categories.list() }));
 
   app.post("/api/categories", async (c) => {
-    const body = parseBody(createCategoryBody, await readBody(c));
+    const body = parseBody(createCategoryBody, await readJson(c.req.raw));
+    stillAllowed(c);
     return c.json(services.categories.create(body), 201);
   });
 
   app.patch("/api/categories/:id", async (c) => {
     const id = checkId(c.req.param("id"));
-    const body = parseBody(updateCategoryBody, await readBody(c));
+    const body = parseBody(updateCategoryBody, await readJson(c.req.raw));
+    stillAllowed(c);
     requireSome(body);
     return c.json(services.categories.update(id, body));
   });
 
   app.delete("/api/categories/:id", (c) => {
+    stillAllowed(c);
     services.categories.remove(checkId(c.req.param("id")));
     return c.body(null, 204);
   });
@@ -184,7 +185,8 @@ export function createApp(opts: AppOptions): Hono<AppEnv> {
   });
 
   app.post("/api/payments", async (c) => {
-    const body = parseBody(createPaymentBody, await readBody(c));
+    const body = parseBody(createPaymentBody, await readJson(c.req.raw));
+    stillAllowed(c);
     const payment = services.payments.create({
       amountMinor: body.amountMinor,
       categoryId: body.categoryId,
@@ -196,7 +198,8 @@ export function createApp(opts: AppOptions): Hono<AppEnv> {
 
   app.patch("/api/payments/:id", async (c) => {
     const id = checkId(c.req.param("id"));
-    const body = parseBody(updatePaymentBody, await readBody(c));
+    const body = parseBody(updatePaymentBody, await readJson(c.req.raw));
+    stillAllowed(c);
     requireSome(body);
     const payment = services.payments.update(id, {
       amountMinor: body.amountMinor,
@@ -208,6 +211,7 @@ export function createApp(opts: AppOptions): Hono<AppEnv> {
   });
 
   app.delete("/api/payments/:id", (c) => {
+    stillAllowed(c);
     services.payments.remove(checkId(c.req.param("id")));
     return c.body(null, 204);
   });

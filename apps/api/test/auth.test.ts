@@ -475,6 +475,51 @@ describe("a request whose body arrives late", () => {
     expect(t.services.settings.get().currency).toBe("INR");
   });
 
+  it("lets nothing run between the second check and the write", async () => {
+    // Whatever is waiting to run when the check passes (here: something that ends the
+    // session) must find the write already done.
+    const { auth } = t.services;
+    const id = sessionId();
+    const check = auth.stillAllowed.bind(auth);
+    auth.stillAllowed = (caller) => {
+      const ok = check(caller);
+      queueMicrotask(() => auth.endSession(id));
+      return ok;
+    };
+    const writes: boolean[] = [];
+    const createKey = auth.createKey.bind(auth);
+    auth.createKey = (name) => {
+      writes.push(check({ kind: "session", id }));
+      return createKey(name);
+    };
+    const { payments } = t.services;
+    const createPayment = payments.create.bind(payments);
+    payments.create = (input) => {
+      writes.push(check({ kind: "session", id }));
+      return createPayment(input);
+    };
+
+    const categoryId = (t.db.prepare(`SELECT id FROM categories LIMIT 1`).get() as { id: string }).id;
+    expect((await t.req("POST", "/api/keys", { name: "Claude" })).status).toBe(201);
+    expect(writes).toEqual([true]);
+
+    // The session is gone now; a new one for the second route.
+    const again = auth.createSession(PASSWORD_HASH);
+    const other = (t.db.prepare(`SELECT id FROM sessions`).get() as { id: string }).id;
+    auth.stillAllowed = (caller) => {
+      const ok = check(caller);
+      queueMicrotask(() => auth.endSession(other));
+      return ok;
+    };
+    payments.create = (input) => {
+      writes.push(check({ kind: "session", id: other }));
+      return createPayment(input);
+    };
+    const res = await t.req("POST", "/api/payments", { amountMinor: 100, categoryId }, { Authorization: `Bearer ${again}` });
+    expect(res.status).toBe(201);
+    expect(writes).toEqual([true, true]);
+  });
+
   it("runs no MCP tool for a key that was deleted meanwhile", async () => {
     const key = t.services.auth.createKey("Claude");
     const pending = slow(

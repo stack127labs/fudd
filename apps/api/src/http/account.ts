@@ -26,8 +26,8 @@ import {
 
 export interface AccountOptions {
   services: Services;
-  /** Reads a request's JSON body, then checks that the caller may still act. */
-  readBody: (c: Context<AppEnv>) => Promise<unknown>;
+  /** Throws unless the caller may still act. Call it after the last `await`, right before the write. */
+  stillAllowed: (c: Context<AppEnv>) => void;
   trustProxy: boolean;
   version: string;
 }
@@ -42,7 +42,7 @@ function sessionOnly(c: Context<AppEnv>): string {
 /** Setup, sign-in and sign-out, the sign-in key, keys for AI apps and settings. */
 export function registerAccountRoutes(app: Hono<AppEnv>, opts: AccountOptions): void {
   const { auth, settings } = opts.services;
-  const { readBody } = opts;
+  const { stillAllowed } = opts;
   const limiter = new GuessLimiter(opts.services.now);
 
   /** Throws 429 when this visitor, or everyone together, failed too often in the last minute. */
@@ -122,7 +122,8 @@ export function registerAccountRoutes(app: Hono<AppEnv>, opts: AccountOptions): 
 
   app.post("/api/password", async (c) => {
     const sessionId = sessionOnly(c);
-    const body = parseBody(passwordBody, await readBody(c));
+    const body = parseBody(passwordBody, await readJson(c.req.raw));
+    stillAllowed(c);
     checkNewPassword(body.new);
     const visitor = guard(c);
     const succeeded = limiter.begin(visitor.address);
@@ -140,12 +141,14 @@ export function registerAccountRoutes(app: Hono<AppEnv>, opts: AccountOptions): 
 
   app.post("/api/keys", async (c) => {
     sessionOnly(c);
-    const body = parseBody(createKeyBody, await readBody(c));
+    const body = parseBody(createKeyBody, await readJson(c.req.raw));
+    stillAllowed(c);
     return c.json(auth.createKey(body.name), 201);
   });
 
   app.delete("/api/keys/:id", (c) => {
     sessionOnly(c);
+    stillAllowed(c);
     auth.deleteKey(checkId(c.req.param("id")));
     return c.body(null, 204);
   });
@@ -154,7 +157,8 @@ export function registerAccountRoutes(app: Hono<AppEnv>, opts: AccountOptions): 
 
   app.patch("/api/settings", async (c) => {
     sessionOnly(c);
-    const body = parseBody(settingsBody, await readBody(c));
+    const body = parseBody(settingsBody, await readJson(c.req.raw));
+    stillAllowed(c);
     return c.json(settings.update(body));
   });
 }
