@@ -78,13 +78,5 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t fudd:ci .
-      # The image must start with no settings and answer its health check.
-      - run: |
-          docker run -d --name fudd -p 127.0.0.1:8787:8787 fudd:ci
-          for i in $(seq 1 30); do
-            curl -fsS http://127.0.0.1:8787/api/health && exit 0
-            sleep 1
-          done
-          docker logs fudd
-          exit 1
+      # Follows the Docker path of docs/self-host.md: install, setup, backup, restore, update, reset-key.
+      - run: bash .github/scripts/self-host-guide.sh
