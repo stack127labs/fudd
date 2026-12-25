@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { markSignedOut, MUTATION_DEFAULTS, SESSION_KEY } from './session'
 import type { Session } from './types'
 
-const SIGNED_IN: Session = { setup: true, signedIn: true, currency: 'INR', version: '1.8.0' }
+const SIGNED_IN: Session = { setup: true, signedIn: true, currency: 'INR', version: '1.9.0' }
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
 function client() {

@@ -46,7 +46,7 @@ The password is stored only as a salted scrypt hash. The setup code is deleted w
 `GET /api/session` needs no sign-in. The apps call it first.
 
 ```json
-{ "setup": true, "signedIn": true, "currency": "INR", "version": "1.8.0" }
+{ "setup": true, "signedIn": true, "currency": "INR", "version": "1.9.0" }
 ```
 
 - `setup`: false until the sign-in key has been chosen.

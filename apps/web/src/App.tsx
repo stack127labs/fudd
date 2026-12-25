@@ -4,6 +4,7 @@ import { api } from './api'
 import { CategoriesDialog } from './components/CategoriesDialog'
 import { Dot } from './components/Dot'
 import { Icon } from './components/Icon'
+import { Logo } from './components/Logo'
 import { PaymentDialog } from './components/PaymentDialog'
 import { SettingsDialog } from './components/SettingsDialog'
 import { useRefreshAll } from './components/useRefreshAll'
@@ -80,9 +81,7 @@ export function App() {
   return (
     <div className="page">
       <header className="top">
-        <div className="logo">
-          <b aria-hidden="true">f</b>fudd
-        </div>
+        <Logo />
         <div className="month">
           <button type="button" className="nav" aria-label="Previous month" onClick={() => goMonth(-1)}>
             <Icon name="left" />

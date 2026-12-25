@@ -22,7 +22,9 @@ test('first run: Setup opens the app without a reload', async ({ page }) => {
   const api = await setupPage(page, { setup: false })
   await page.goto('/')
   await expect(card(page)).toBeVisible()
-  expect(await words(page)).toEqual(['f', 'fudd', 'Setup code', 'Sign-in key', 'Currency', 'INR ₹', 'Start'])
+  expect(await words(page)).toEqual(['fudd', 'Setup code', 'Sign-in key', 'Currency', 'INR ₹', 'Start'])
+  // The mark is a drawing, not a letter.
+  await expect(card(page).locator('.logo b svg')).toBeVisible()
   await expect(page.getByLabel('Setup code')).toBeFocused()
   await expect(page.getByLabel('Sign-in key')).toHaveAttribute('type', 'password')
   await expect(page.getByLabel('Currency')).toHaveValue('INR')
@@ -60,7 +62,7 @@ test('Setup: missing fields and a wrong code show only a toast', async ({ page }
   await expect(page.getByRole('alert')).toHaveText('That setup code is wrong.')
   await expect(page.getByRole('alert')).toHaveCount(1)
   await expect(card(page)).toBeVisible()
-  expect((await words(page)).join(' ')).toBe('f fudd Setup code Sign-in key Currency INR ₹ Start')
+  expect((await words(page)).join(' ')).toBe('fudd Setup code Sign-in key Currency INR ₹ Start')
 })
 
 test('after reset-key, Setup starts from the install currency', async ({ page }) => {
@@ -79,7 +81,7 @@ test('Sign in: a wrong key shows a toast, the right one opens the app', async ({
   const api = await setupPage(page, { signedIn: false })
   await page.goto('/')
   await expect(card(page)).toBeVisible()
-  expect(await words(page)).toEqual(['f', 'fudd', 'Sign-in key', 'Sign in'])
+  expect(await words(page)).toEqual(['fudd', 'Sign-in key', 'Sign in'])
   const key = page.getByLabel('Sign-in key')
   await expect(key).toBeFocused()
   await expect(key).toHaveAttribute('type', 'password')

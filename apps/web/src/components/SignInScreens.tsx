@@ -7,15 +7,14 @@ import { useToast } from '../toast'
 import type { Session } from '../types'
 import { CurrencySelect } from './CurrencySelect'
 import { enterSubmits } from './enterSubmits'
+import { Logo } from './Logo'
 
 /** The page background with one centred card that looks like a dialog but cannot be closed. */
 function GateCard({ onSubmit, children }: { onSubmit: (e: React.FormEvent) => void; children: ReactNode }) {
   return (
     <main className="gate">
       <form className="gate-card" onSubmit={onSubmit} onKeyDown={enterSubmits} noValidate>
-        <div className="logo">
-          <b aria-hidden="true">f</b>fudd
-        </div>
+        <Logo />
         {children}
       </form>
     </main>

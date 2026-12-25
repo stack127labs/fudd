@@ -68,6 +68,6 @@ describe("config", () => {
   it("reports the package version", () => {
     const pkg = JSON.parse(readFileSync(path.join(API_ROOT, "package.json"), "utf8"));
     expect(VERSION).toBe(pkg.version);
-    expect(VERSION).toBe("1.8.0");
+    expect(VERSION).toBe("1.9.0");
   });
 });

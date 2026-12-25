@@ -1,5 +1,6 @@
 package app.fudd.ui.connect
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +38,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.fudd.R
 import app.fudd.logic.Address
 import app.fudd.ui.quietClick
 import app.fudd.ui.theme.Fudd
@@ -164,7 +167,7 @@ fun ConnectContent(
     }
 }
 
-/** The web app's logo (orange rounded square with a white `f`, then `fudd`), drawn larger. */
+/** The web app's logo (orange rounded square with the white double-d mark, then `fudd`), drawn larger. */
 @Composable
 private fun Logo(modifier: Modifier = Modifier) {
     val c = Fudd.colors
@@ -174,8 +177,7 @@ private fun Logo(modifier: Modifier = Modifier) {
                 .size(40.dp)
                 .clip(RoundedCornerShape(13.dp))
                 .background(c.brand),
-            contentAlignment = Alignment.Center,
-        ) { Text("f", style = fudd(24, 800, Color.White), maxLines = 1) }
+        ) { Image(painterResource(R.drawable.fudd_mark), contentDescription = null, modifier = Modifier.fillMaxSize()) }
         Text("fudd", style = fudd(26, 800, c.ink), maxLines = 1)
     }
 }

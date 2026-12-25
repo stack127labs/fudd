@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo mark: the two d's of "fudd", white, drawn on a 100 x 100 box. The web app draws
+     the same shape (apps/web/src/components/Logo.tsx). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M21,61a12,12 0 1,0 24,0a12,12 0 1,0 -24,0M45,26V73M55,61a12,12 0 1,0 24,0a12,12 0 1,0 -24,0M79,26V73"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="9" />
+</vector>

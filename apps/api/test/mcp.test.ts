@@ -231,7 +231,7 @@ describe("MCP sign-in and currency", () => {
     expect(tools.find((x: any) => x.name === "add_payment").inputSchema.properties.amount.description).toContain(
       "USD",
     );
-    expect(r.body.result.serverInfo.version).toBe("1.8.0");
+    expect(r.body.result.serverInfo.version).toBe("1.9.0");
     const added = await t.callTool("add_payment", { amount: 12.5, category: "Food" });
     expect(added.data).toMatchObject({ currency: "USD", amount: 12.5 });
     const summary = await t.callTool("get_month_summary", {});

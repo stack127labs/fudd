@@ -63,7 +63,7 @@ These screens exist because every install is someone's own server. They use the 
 **Web**
 
 - The web app first asks `GET /api/session`. `setup: false` shows Setup; `signedIn: false` shows Sign in; otherwise the app. A `401` `unauthorized` from any later request shows Sign in again.
-- **Setup**: the page background with one centred card, styled like a dialog (it cannot be closed). The logo (orange square `f` and `fudd`) at the top, then three fields with the usual field labels: `Setup code`, `Sign-in key` (hidden text), `Currency` (a select showing code and symbol, for example `INR ₹`, `INR` chosen first), then one brand button `Start`. Enter submits. On success the app opens.
+- **Setup**: the page background with one centred card, styled like a dialog (it cannot be closed). The logo (the mark and `fudd`) at the top, then three fields with the usual field labels: `Setup code`, `Sign-in key` (hidden text), `Currency` (a select showing code and symbol, for example `INR ₹`, `INR` chosen first), then one brand button `Start`. Enter submits. On success the app opens.
 - **Sign in**: the same card with the logo, one field `Sign-in key` (hidden text, focused) and one brand button `Sign in`. Enter submits.
 - **Settings**: a gear icon button at the right end of the top bar, after `Add payment`, opens a dialog titled `Settings` with, top to bottom: `Currency` (the same select; changing it saves at once), `Sign-in key` with a ghost button `Change`, `Keys for AI apps` with a ghost button `New` and one row per key (name, the key's first characters, a bin that deletes it at once), and in the footer a ghost button `Sign out`.
   - `Change` opens a small dialog titled `Sign-in key` with fields `Current key` and `New key` (hidden text) and `Cancel` / `Save`.
@@ -99,4 +99,5 @@ These screens exist because every install is someone's own server. They use the 
 - Hovering a payment row shows the pen and bin as in the mockup. The pen opens the edit dialog; the bin deletes. On touch screens and on viewports up to 760px wide the two icons are always visible.
 - `Categories` opens the panel in screen 9 as a dialog over a dimmed page. `New` and the pen open the category editor as a second dialog with the same parts as Android screen 6 (title, `Name` field, `Emoji` grid, `Colour` swatches, `Delete` and `Save`). The bin deletes the category at once.
 - On viewports up to 760px wide the left column sits above the right one, each at full width, and the top bar wraps onto two rows (logo and buttons, then the month switcher). Up to 600px wide the logo is the mark alone, without the word, so the three buttons fit beside it.
-- Page title `fudd`. Favicon: the orange rounded square with the white `f` from the logo.
+- Page title `fudd`. Favicon: the mark from the logo.
+- **The logo** is the mark and the word `fudd`. The mark is an orange (`brand`) rounded square with the two d's of `fudd` in white: two rings, each with a tall stem on its right, drawn with round-ended lines. It is the same shape in the web app's top bar and sign-in card, the favicon, the Android Connect screen and the Android app icon.
