@@ -1,15 +1,26 @@
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { AppError, errorBody, INTERNAL_MESSAGE, notFound, validation, type ErrorCode } from "../errors.js";
+import { getCookie, setCookie } from "hono/cookie";
+import { AppError, errorBody, INTERNAL_MESSAGE, notFound, type ErrorCode } from "../errors.js";
 import { handleMcpRequest } from "../mcp.js";
-import { isUuid } from "../services/categories.js";
+import { SESSION_PREFIX, signInFirst, type Caller } from "../services/auth.js";
 import type { Services } from "../services/index.js";
 import { parsePaidAt } from "../services/payments.js";
+import { registerAccountRoutes } from "./account.js";
 import { androidApkResponse, readAndroidBuild } from "./appBuild.js";
-import { isApiPath, isAuthorized, isCrossSite } from "./auth.js";
+import {
+  bearerToken,
+  isApiPath,
+  isCrossSite,
+  SESSION_COOKIE,
+  sessionCookieOptions,
+  visitorOf,
+  type AppEnv,
+} from "./auth.js";
 import { eventsResponse } from "./events.js";
 import { serveWebApp } from "./static.js";
 import {
+  checkId,
   createCategoryBody,
   createPaymentBody,
   parseBody,
@@ -21,7 +32,10 @@ import {
 
 export interface AppOptions {
   services: Services;
-  token: string;
+  /** `FUDD_TRUST_PROXY`: read the visitor's address and https from the proxy's headers. */
+  trustProxy?: boolean;
+  /** Reported by `GET /api/session`. */
+  version: string;
   /** Built web app folder. Missing or undefined: API only. */
   webDist?: string;
   /** Folder with the published Android build. Missing or undefined: no build to offer. */
@@ -32,27 +46,34 @@ export interface AppOptions {
   logError?: (err: unknown) => void;
 }
 
-/** A path or query id; anything that is not a UUID is a validation error. */
-function checkId(value: string): string {
-  if (!isUuid(value)) throw validation("Invalid id.");
-  return value;
-}
-
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const API_BODY_LIMIT = 64 * 1024;
 const MCP_BODY_LIMIT = 1024 * 1024;
 
-const BASIC_CHALLENGE = 'Basic realm="fudd", charset="UTF-8"';
+/** Routes that need no sign-in. The web app's own pages and files need none either. */
+const PUBLIC_ROUTES = new Set([
+  "GET /api/health",
+  "GET /api/session",
+  "POST /api/setup",
+  "POST /api/sign-in",
+  "POST /api/sign-out",
+]);
 
-function jsonError(c: Context, code: ErrorCode, message: string, status: number, headers?: Record<string, string>) {
+function jsonError(
+  c: Context<AppEnv>,
+  code: ErrorCode,
+  message: string,
+  status: number,
+  headers?: Record<string, string>,
+) {
   return c.json(errorBody(code, message), status as 400, headers);
 }
 
-export function createApp(opts: AppOptions): Hono {
-  const { services, token } = opts;
+export function createApp(opts: AppOptions): Hono<AppEnv> {
+  const { services } = opts;
   const log = opts.log === undefined ? (line: string) => console.log(line) : opts.log;
   const logError = opts.logError ?? ((err: unknown) => console.error(err));
-  const app = new Hono();
+  const app = new Hono<AppEnv>();
 
   // Request log: method, path, status, duration. No headers, no bodies, no query.
   if (log) {
@@ -65,15 +86,14 @@ export function createApp(opts: AppOptions): Hono {
   }
 
   app.onError((err, c) => {
-    if (err instanceof AppError) return jsonError(c, err.code, err.message, err.status);
+    if (err instanceof AppError) return jsonError(c, err.code, err.message, err.status, err.headers);
     logError(err);
     return jsonError(c, "internal_error", INTERNAL_MESSAGE, 500);
   });
 
   app.notFound((c) => jsonError(c, "not_found", "Not found.", 404));
 
-  // Writes must not come from another site (the browser would attach the saved
-  // Basic credentials to them).
+  // Writes must not come from another site, where the browser could attach the session cookie.
   app.use(async (c, next) => {
     if (SAFE_METHODS.has(c.req.method)) return next();
     if (isCrossSite(c.req.raw.headers, new URL(c.req.url).host)) {
@@ -82,33 +102,68 @@ export function createApp(opts: AppOptions): Hono {
     return next();
   });
 
-  const tooLarge = (c: Context) => jsonError(c, "payload_too_large", "Request body is too large.", 413);
+  const tooLarge = (c: Context<AppEnv>) => jsonError(c, "payload_too_large", "Request body is too large.", 413);
   app.use("/api/*", bodyLimit({ maxSize: API_BODY_LIMIT, onError: tooLarge }));
   app.use("/mcp", bodyLimit({ maxSize: MCP_BODY_LIMIT, onError: tooLarge }));
 
-  // Auth for everything except the health check.
-  app.use(async (c, next) => {
-    if (c.req.method === "GET" && c.req.path === "/api/health") return next();
-    if (isAuthorized(c.req.header("authorization"), token)) return next();
-    if (isApiPath(c.req.path)) {
-      return jsonError(c, "unauthorized", "Missing or wrong token.", 401);
+  /**
+   * A Bearer token wins over the cookie; a cookie only ever holds a session. Other
+   * Authorization schemes are ignored: a browser that saved the old Basic password keeps
+   * sending it, and that must not hide its session cookie.
+   */
+  const callerOf = (c: Context<AppEnv>): Caller | null => {
+    const token = bearerToken(c.req.header("authorization"));
+    if (token) return services.auth.identify(token);
+    const cookie = getCookie(c, SESSION_COOKIE);
+    if (!cookie?.startsWith(SESSION_PREFIX)) return null;
+    const caller = services.auth.identify(cookie);
+    // A browser in use keeps its cookie: the 90 days count from the last use, like the session's.
+    if (caller?.kind === "session" && caller.touched && `${c.req.method} ${c.req.path}` !== "POST /api/sign-out") {
+      setCookie(c, SESSION_COOKIE, cookie, sessionCookieOptions(visitorOf(c, opts.trustProxy ?? false)));
     }
-    return jsonError(c, "unauthorized", "Missing or wrong token.", 401, { "WWW-Authenticate": BASIC_CHALLENGE });
+    return caller;
+  };
+
+  /**
+   * The sign-in check runs before the body arrives, and a sender can take its time over the
+   * body. Whoever signed out, changed the key or deleted the key meanwhile must not see the
+   * request carried out, so the caller is checked again once the body is here. Everything a
+   * route does after this is done in the same tick. Routes without sign-in have no caller.
+   */
+  const stillAllowed = (c: Context<AppEnv>): void => {
+    const caller = c.get("caller");
+    if (caller && !services.auth.stillAllowed(caller)) throw signInFirst();
+  };
+  const readBody = async (c: Context<AppEnv>): Promise<unknown> => {
+    const body = await readJson(c.req.raw);
+    stillAllowed(c);
+    return body;
+  };
+
+  // Sign-in for /api and /mcp. The web app's pages and files hold no data and are served to anyone.
+  app.use(async (c, next) => {
+    if (!isApiPath(c.req.path)) return next();
+    const caller = callerOf(c);
+    if (caller) c.set("caller", caller);
+    if (caller || PUBLIC_ROUTES.has(`${c.req.method} ${c.req.path}`)) return next();
+    return jsonError(c, "unauthorized", "Sign in first.", 401);
   });
 
   app.get("/api/health", (c) => c.json({ ok: true }));
+
+  registerAccountRoutes(app, { services, readBody, trustProxy: opts.trustProxy ?? false, version: opts.version });
 
   // Categories
   app.get("/api/categories", (c) => c.json({ categories: services.categories.list() }));
 
   app.post("/api/categories", async (c) => {
-    const body = parseBody(createCategoryBody, await readJson(c.req.raw));
+    const body = parseBody(createCategoryBody, await readBody(c));
     return c.json(services.categories.create(body), 201);
   });
 
   app.patch("/api/categories/:id", async (c) => {
     const id = checkId(c.req.param("id"));
-    const body = parseBody(updateCategoryBody, await readJson(c.req.raw));
+    const body = parseBody(updateCategoryBody, await readBody(c));
     requireSome(body);
     return c.json(services.categories.update(id, body));
   });
@@ -129,7 +184,7 @@ export function createApp(opts: AppOptions): Hono {
   });
 
   app.post("/api/payments", async (c) => {
-    const body = parseBody(createPaymentBody, await readJson(c.req.raw));
+    const body = parseBody(createPaymentBody, await readBody(c));
     const payment = services.payments.create({
       amountMinor: body.amountMinor,
       categoryId: body.categoryId,
@@ -141,7 +196,7 @@ export function createApp(opts: AppOptions): Hono {
 
   app.patch("/api/payments/:id", async (c) => {
     const id = checkId(c.req.param("id"));
-    const body = parseBody(updatePaymentBody, await readJson(c.req.raw));
+    const body = parseBody(updatePaymentBody, await readBody(c));
     requireSome(body);
     const payment = services.payments.update(id, {
       amountMinor: body.amountMinor,
@@ -162,7 +217,8 @@ export function createApp(opts: AppOptions): Hono {
 
   // Live updates: one open connection per app; a message after every write.
   app.get("/api/events", (c) => {
-    const res = eventsResponse(services.changes);
+    const caller = c.get("caller")!;
+    const res = eventsResponse(services.changes, () => services.auth.stillAllowed(caller));
     if (!res) return jsonError(c, "too_many_streams", "Too many open connections.", 503, { "Retry-After": "30" });
     return res;
   });
@@ -186,7 +242,15 @@ export function createApp(opts: AppOptions): Hono {
   });
 
   // MCP
-  app.post("/mcp", (c) => handleMcpRequest(c.req.raw, services, logError));
+  // The whole body is read first; each tool then checks the caller again before it runs.
+  app.post("/mcp", async (c) => {
+    const raw = c.req.raw;
+    const body = await raw.arrayBuffer();
+    stillAllowed(c);
+    const caller = c.get("caller")!;
+    const req = new Request(raw.url, { method: raw.method, headers: raw.headers, body });
+    return handleMcpRequest(req, services, logError, () => services.auth.stillAllowed(caller));
+  });
   app.all("/mcp", (c) => jsonError(c, "method_not_allowed", "Use POST for MCP requests.", 405, { Allow: "POST" }));
 
   // Built web app

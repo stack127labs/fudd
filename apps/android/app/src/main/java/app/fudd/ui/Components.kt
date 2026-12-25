@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fudd.data.Haptics
 import app.fudd.data.Toasts
+import app.fudd.logic.Currency
 import app.fudd.ui.theme.Fudd
 import app.fudd.ui.theme.dot
 import app.fudd.ui.theme.fudd
@@ -361,3 +363,6 @@ fun BoxScope.FuddSheet(
         }
     }
 }
+
+/** The install's currency, for every amount on screen. Set once at the root from the session. */
+val LocalCurrency = compositionLocalOf { Currency.INR }

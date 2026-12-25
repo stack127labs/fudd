@@ -20,6 +20,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     // Point the dev proxy at a closed port: nothing should reach it because every /api call is mocked.
-    env: { FUDD_API_URL: 'http://127.0.0.1:9', FUDD_API_TOKEN: '' },
+    env: { FUDD_API_URL: 'http://127.0.0.1:9' },
   },
 })

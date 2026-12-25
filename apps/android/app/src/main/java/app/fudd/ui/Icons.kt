@@ -52,4 +52,7 @@ object FuddIcons {
     // Update button on the home screen, shown only when the server has a newer build.
     val Download = stroked("download", "M12 4v11M7 10.5l5 5 5-5M5 20h14")
     val Moon = stroked("moon", "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z")
+
+    // Sign out, after the theme button on Categories: an open door frame with an arrow leaving it.
+    val SignOut = stroked("signout", "M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9")
 }

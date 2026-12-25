@@ -5,6 +5,7 @@ import { CategoriesDialog } from './components/CategoriesDialog'
 import { Dot } from './components/Dot'
 import { Icon } from './components/Icon'
 import { PaymentDialog } from './components/PaymentDialog'
+import { SettingsDialog } from './components/SettingsDialog'
 import { useRefreshAll } from './components/useRefreshAll'
 import {
   formatCount,
@@ -17,6 +18,7 @@ import {
   formatTime,
 } from './format'
 import { browserTimeZone, categoryStats, groupByDay, monthOf, shiftMonth } from './logic'
+import { useCurrency } from './session'
 import { useTheme } from './theme'
 import { useToast } from './toast'
 import type { Category, Payment } from './types'
@@ -29,9 +31,12 @@ export function App() {
   const toast = useToast()
   const refresh = useRefreshAll()
   const [theme, toggleTheme] = useTheme()
+  const currency = useCurrency()
   const [month, setMonth] = useState(() => monthOf(new Date()))
   const [filter, setFilter] = useState<string>('all')
-  const [dialog, setDialog] = useState<{ kind: 'add' } | { kind: 'edit'; payment: Payment } | { kind: 'cats' } | null>(null)
+  const [dialog, setDialog] = useState<
+    { kind: 'add' } | { kind: 'edit'; payment: Payment } | { kind: 'cats' } | { kind: 'settings' } | null
+  >(null)
 
   const categoriesQ = useQuery({ queryKey: ['categories'], queryFn: api.categories })
   const summaryQ = useQuery({ queryKey: ['summary', month, tz], queryFn: () => api.summary(month, tz), placeholderData: keepPreviousData })
@@ -56,7 +61,7 @@ export function App() {
     onSuccess: () => refresh(),
     onError: (e: Error, id) => {
       deleting.current.delete(id)
-      toast(e.message)
+      toast(e)
     },
   })
   const deleteRow = (id: string) => {
@@ -95,6 +100,9 @@ export function App() {
             <Icon name="plus" />
             Add payment
           </button>
+          <button type="button" className="icon-btn" aria-label="Settings" onClick={() => setDialog({ kind: 'settings' })}>
+            <Icon name="gear" />
+          </button>
         </div>
       </header>
 
@@ -103,7 +111,7 @@ export function App() {
           {summary && (
             <>
               <div className="sum">
-                <div className="big">{formatMoney(summary.totalMinor)}</div>
+                <div className="big">{formatMoney(summary.totalMinor, currency)}</div>
                 <div className="lbl">{formatSpentIn(month)}</div>
                 <div className="stack">
                   {stats.map((s) => (
@@ -112,7 +120,7 @@ export function App() {
                 </div>
                 <div className="facts">
                   <span>{formatCount(summary.paymentCount)}</span>
-                  <span>{formatPerDay(summary.averagePerDayMinor)}</span>
+                  <span>{formatPerDay(summary.averagePerDayMinor, currency)}</span>
                 </div>
               </div>
               {stats.length > 0 && <div className="h">By category</div>}
@@ -133,7 +141,7 @@ export function App() {
                     </div>
                   </div>
                   <div className="amt">
-                    {formatMoney(s.totalMinor)}
+                    {formatMoney(s.totalMinor, currency)}
                     <small>{formatShare(s.share)}</small>
                   </div>
                 </button>
@@ -166,7 +174,7 @@ export function App() {
               <div className="day">
                 <span>{formatDayHeader(d.date, now)}</span>
                 <span>
-                  Day total: <b>{formatMoney(d.totalMinor)}</b>
+                  Day total: <b>{formatMoney(d.totalMinor, currency)}</b>
                 </span>
               </div>
               {d.payments.map((p) => (
@@ -174,6 +182,7 @@ export function App() {
                   key={p.id}
                   payment={p}
                   category={catMap.get(p.categoryId)}
+                  currency={currency}
                   onEdit={() => setDialog({ kind: 'edit', payment: p })}
                   onDelete={() => deleteRow(p.id)}
                 />
@@ -190,6 +199,7 @@ export function App() {
           onClose={() => setDialog(null)}
         />
       )}
+      {dialog?.kind === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'cats' && (
         <CategoriesDialog categories={categories} theme={theme} onToggleTheme={toggleTheme} onClose={() => setDialog(null)} />
       )}
@@ -200,11 +210,13 @@ export function App() {
 function PaymentRow({
   payment,
   category,
+  currency,
   onEdit,
   onDelete,
 }: {
   payment: Payment
   category?: Category
+  currency: string
   onEdit: () => void
   onDelete: () => void
 }) {
@@ -218,7 +230,7 @@ function PaymentRow({
         {payment.note && <div className="ct">{name}</div>}
       </div>
       <div className="t">{formatTime(new Date(payment.paidAt))}</div>
-      <div className="a">{formatMoney(payment.amountMinor)}</div>
+      <div className="a">{formatMoney(payment.amountMinor, currency)}</div>
       <div className="ic">
         <button type="button" className="ic-btn" aria-label="Edit payment" onClick={onEdit}>
           <Icon name="pen" />

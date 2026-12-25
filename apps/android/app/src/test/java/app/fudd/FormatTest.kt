@@ -1,5 +1,6 @@
 package app.fudd
 
+import app.fudd.logic.Currency
 import app.fudd.logic.Format
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -9,6 +10,7 @@ import java.time.LocalTime
 import java.time.YearMonth
 
 class FormatTest {
+    private val INR = Currency.INR
 
     @Test
     fun indianGrouping() {
@@ -23,22 +25,22 @@ class FormatTest {
 
     @Test
     fun moneyShowsPaiseOnlyWhenNotZero() {
-        assertEquals("₹42,380", Format.money(4_238_000))
-        assertEquals("₹1,00,000", Format.money(10_000_000))
-        assertEquals("₹0", Format.money(0))
-        assertEquals("₹4.2", Format.money(420))
-        assertEquals("₹59.75", Format.money(5975))
-        assertEquals("₹0.05", Format.money(5))
-        assertEquals("₹1,250.5", Format.money(125_050))
-        assertEquals("₹99,99,99,999.99", Format.money(99_999_999_999))
+        assertEquals("₹42,380", Format.money(4_238_000, INR))
+        assertEquals("₹1,00,000", Format.money(10_000_000, INR))
+        assertEquals("₹0", Format.money(0, INR))
+        assertEquals("₹4.2", Format.money(420, INR))
+        assertEquals("₹59.75", Format.money(5975, INR))
+        assertEquals("₹0.05", Format.money(5, INR))
+        assertEquals("₹1,250.5", Format.money(125_050, INR))
+        assertEquals("₹99,99,99,999.99", Format.money(99_999_999_999, INR))
     }
 
     @Test
     fun perDayAverageRoundsToWholeRupees() {
-        assertEquals("₹1,766", Format.moneyWhole(176_583))
-        assertEquals("₹1,766", Format.moneyWhole(176_550))
-        assertEquals("₹1,765", Format.moneyWhole(176_549))
-        assertEquals("₹0", Format.moneyWhole(0))
+        assertEquals("₹1,766", Format.moneyWhole(176_583, INR))
+        assertEquals("₹1,766", Format.moneyWhole(176_550, INR))
+        assertEquals("₹1,765", Format.moneyWhole(176_549, INR))
+        assertEquals("₹0", Format.moneyWhole(0, INR))
     }
 
     @Test

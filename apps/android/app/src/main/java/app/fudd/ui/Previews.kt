@@ -95,7 +95,7 @@ private fun HistoryPreview() = FuddTheme(true) {
 @Composable
 private fun CategoriesPreview() = FuddTheme(false) {
     Box(Modifier.fillMaxSize()) {
-        CategoriesContent(sampleCategories, sampleSummary, dark = false, onBack = {}, onTheme = {}, onEdit = {}, onNew = {})
+        CategoriesContent(sampleCategories, sampleSummary, dark = false, onBack = {}, onTheme = {}, onSignOut = {}, onEdit = {}, onNew = {})
         CategorySheet(
             open = true, isNew = false, name = "Food", emoji = "🍔", color = "#F0803C",
             onName = {}, onEmoji = {}, onColor = {}, onDelete = {}, onSave = {}, onClose = {},

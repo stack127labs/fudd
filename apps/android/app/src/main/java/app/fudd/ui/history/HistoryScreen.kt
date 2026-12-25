@@ -76,6 +76,7 @@ import app.fudd.logic.Lists
 import app.fudd.ui.CategoryDot
 import app.fudd.ui.CssText
 import app.fudd.ui.FuddIcons
+import app.fudd.ui.LocalCurrency
 import app.fudd.ui.IconCircle
 import app.fudd.ui.cssShadow
 import app.fudd.ui.theme.Fudd
@@ -256,7 +257,7 @@ private fun SummaryCard(summary: Summary, shares: List<CategoryShare>, month: Ye
             .background(c.card)
             .padding(horizontal = 20.dp, vertical = 14.dp),
     ) {
-        CssText(Format.money(summary.totalMinor), style = fudd(36, 800, c.ink, lineHeight = 1.05f, letterSpacing = (-1).sp))
+        CssText(Format.money(summary.totalMinor, LocalCurrency.current), style = fudd(36, 800, c.ink, lineHeight = 1.05f, letterSpacing = (-1).sp))
         Text(Format.spentIn(month), style = fudd(13, 600, c.sumLabel), modifier = Modifier.padding(top = 2.dp))
         Row(
             Modifier
@@ -278,7 +279,7 @@ private fun SummaryCard(summary: Summary, shares: List<CategoryShare>, month: Ye
         }
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(Format.paymentCount(summary.paymentCount), style = fudd(12, 700, c.facts))
-            Text(Format.moneyWhole(summary.averagePerDayMinor) + " a day", style = fudd(12, 700, c.facts))
+            Text(Format.moneyWhole(summary.averagePerDayMinor, LocalCurrency.current) + " a day", style = fudd(12, 700, c.facts))
         }
     }
 }
@@ -318,7 +319,7 @@ private fun ShareRow(s: CategoryShare, onClick: () -> Unit) {
             }
         }
         Column(horizontalAlignment = Alignment.End) {
-            CssText(Format.money(s.totalMinor), style = fudd(14, 800, c.ink, lineHeight = 1.2f))
+            CssText(Format.money(s.totalMinor, LocalCurrency.current), style = fudd(14, 800, c.ink, lineHeight = 1.2f))
             CssText(Format.share(s.share), style = fudd(11, 600, c.mute, lineHeight = 1.2f))
         }
     }
@@ -399,10 +400,11 @@ private fun DayHeader(text: String) {
 @Composable
 private fun DayTotal(totalMinor: Long) {
     val c = Fudd.colors
+    val total = Format.money(totalMinor, LocalCurrency.current)
     Text(
         buildAnnotatedString {
             append("Day total: ")
-            withStyle(SpanStyle(color = c.ink, fontWeight = FontWeight(800))) { append(Format.money(totalMinor)) }
+            withStyle(SpanStyle(color = c.ink, fontWeight = FontWeight(800))) { append(total) }
         },
         style = fudd(13, 600, c.mute),
         textAlign = TextAlign.End,
@@ -571,7 +573,7 @@ private fun PaymentRow(
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            Text(Format.money(payment.amountMinor), style = fudd(16, 800, c.ink), maxLines = 1)
+            Text(Format.money(payment.amountMinor, LocalCurrency.current), style = fudd(16, 800, c.ink), maxLines = 1)
         }
     }
 }

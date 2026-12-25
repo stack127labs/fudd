@@ -62,11 +62,42 @@ const MIGRATIONS: Migration[] = [
       insert.run(randomUUID(), c.name, nameKey(c.name), c.emoji, c.color, c.isDefault ? 1 : 0, i, now);
     });
   },
+  // Sign-in for a self-hosted install. A database from before this has no sign-in key and no
+  // currency, so it opens in the "needs setup" state with its payments and categories kept.
+  (db) => {
+    db.exec(`
+      -- One row per value: currency, the sign-in key's scrypt hash, the setup code.
+      CREATE TABLE settings (
+        key    TEXT PRIMARY KEY,
+        value  TEXT NOT NULL
+      );
+
+      -- Only the SHA-256 of a session token is kept.
+      CREATE TABLE sessions (
+        id            TEXT PRIMARY KEY,
+        token_hash    TEXT NOT NULL UNIQUE,
+        created_at    INTEGER NOT NULL,
+        last_used_at  INTEGER NOT NULL
+      );
+      CREATE INDEX sessions_last_used ON sessions (last_used_at);
+
+      -- Keys for AI apps and scripts; only the SHA-256 is kept, plus the first characters to show.
+      CREATE TABLE api_keys (
+        id            TEXT PRIMARY KEY,
+        name          TEXT NOT NULL,
+        start         TEXT NOT NULL,
+        key_hash      TEXT NOT NULL UNIQUE,
+        created_at    INTEGER NOT NULL,
+        last_used_at  INTEGER
+      );
+    `);
+  },
 ];
 
-export function migrate(db: DB, now = Date.now()): void {
+/** Applies the migrations not yet applied. `target` stops early (tests build an old database). */
+export function migrate(db: DB, now = Date.now(), target = MIGRATIONS.length): void {
   const current = db.pragma("user_version", { simple: true }) as number;
-  for (let v = current; v < MIGRATIONS.length; v++) {
+  for (let v = current; v < target; v++) {
     db.transaction(() => {
       MIGRATIONS[v]!(db, now);
       db.pragma(`user_version = ${v + 1}`);

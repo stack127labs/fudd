@@ -1,6 +1,7 @@
 package app.fudd
 
 import app.fudd.logic.AmountEntry
+import app.fudd.logic.Currency
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -55,11 +56,11 @@ class AmountEntryTest {
 
     @Test
     fun displayShowsZeroAndGroups() {
-        assertEquals("0", AmountEntry.display(""))
-        assertEquals("350", AmountEntry.display("350"))
-        assertEquals("12,34,567.5", AmountEntry.display("1234567.5"))
-        assertEquals("4.", AmountEntry.display("4."))
-        assertEquals("1,00,000", AmountEntry.display("100000"))
+        assertEquals("0", AmountEntry.display("", Currency.INR))
+        assertEquals("350", AmountEntry.display("350", Currency.INR))
+        assertEquals("12,34,567.5", AmountEntry.display("1234567.5", Currency.INR))
+        assertEquals("4.", AmountEntry.display("4.", Currency.INR))
+        assertEquals("1,00,000", AmountEntry.display("100000", Currency.INR))
     }
 
     @Test

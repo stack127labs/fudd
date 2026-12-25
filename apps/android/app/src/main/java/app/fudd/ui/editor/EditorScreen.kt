@@ -82,6 +82,7 @@ import app.fudd.ui.CssText
 import app.fudd.ui.FuddIcons
 import app.fudd.ui.Handle
 import app.fudd.ui.IconCircle
+import app.fudd.ui.LocalCurrency
 import app.fudd.ui.theme.Fudd
 import app.fudd.ui.theme.fudd
 import java.time.Instant
@@ -127,6 +128,7 @@ fun EditorScreen(
     var pickedDate by rememberSaveable { mutableLongStateOf(0L) } // epoch day picked in step 1
 
     val month = currentMonth()
+    val currency = LocalCurrency.current
     val update by Services.updater.state.collectAsStateWithLifecycle()
     val selectedId = EditorViewModel.selectedId(chips.map { it.id }, selected)
     Box(Modifier.fillMaxSize()) {
@@ -137,7 +139,7 @@ fun EditorScreen(
                 } else {
                     AddTopRow(
                         label = Format.spentIn(month),
-                        total = summary?.takeIf { it.month == month.toString() }?.let { Format.money(it.totalMinor) }.orEmpty(),
+                        total = summary?.takeIf { it.month == month.toString() }?.let { Format.money(it.totalMinor, currency) }.orEmpty(),
                         onPill = onOpenHistory,
                         onGear = onOpenCategories,
                         update = update,
@@ -145,7 +147,7 @@ fun EditorScreen(
                     )
                 }
             },
-            amount = AmountEntry.display(amount),
+            amount = AmountEntry.display(amount, currency),
             dateText = Format.dateChip(chosen, today),
             noteText = note.trim().ifEmpty { null },
             category = chips.firstOrNull { it.id == selectedId },
@@ -392,22 +394,23 @@ private fun AmountArea(
     }
 }
 
-/** "₹" 38/700 and the number 66/800, on one baseline. Shrinks to fit very long amounts. */
+/** The currency symbol 38/700 and the number 66/800, on one baseline. Shrinks to fit very long amounts. */
 @Composable
 fun AmountText(amount: String) {
     val c = Fudd.colors
+    val symbol = LocalCurrency.current.symbol
     val numStyle = fudd(66, 800, c.ink, lineHeight = 1f, letterSpacing = (-2).sp)
     val symStyle = fudd(38, 700, c.ink, lineHeight = 1f)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomEnd) {
         val gap = with(density) { 6.dp.toPx() }
-        val full = measurer.measure(amount, numStyle).size.width + measurer.measure("₹", symStyle).size.width + gap
+        val full = measurer.measure(amount, numStyle).size.width + measurer.measure(symbol, symStyle).size.width + gap
         val avail = constraints.maxWidth.toFloat()
         val scale = if (full > avail && full > 0f) avail / full else 1f
         Row {
             CssText(
-                "₹",
+                symbol,
                 style = symStyle.scaled(scale),
                 modifier = Modifier
                     .alignByBaseline()

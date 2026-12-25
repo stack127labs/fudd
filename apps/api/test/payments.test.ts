@@ -40,7 +40,7 @@ describe("payments", () => {
     const cases: [Record<string, unknown> | string, string][] = [
       [{ amountMinor: 0, categoryId: cat.Food }, "Amount must be more than zero."],
       [{ amountMinor: -100, categoryId: cat.Food }, "Amount must be more than zero."],
-      [{ amountMinor: 10.5, categoryId: cat.Food }, "Amount must be a whole number of paise."],
+      [{ amountMinor: 10.5, categoryId: cat.Food }, "Amount must be a whole number of hundredths."],
       [{ amountMinor: 100_000_000_000, categoryId: cat.Food }, "Amount is too large."],
       [{ amountMinor: "100", categoryId: cat.Food }, "Amount must be a number."],
       [{ categoryId: cat.Food }, "Amount is required."],
@@ -177,9 +177,9 @@ describe("payments", () => {
     // Break the database underneath the app.
     const errors: unknown[] = [];
     const { createApp } = await import("../src/http/app.js");
-    const app = createApp({ services: t.services, token: "x", log: null, logError: (e) => errors.push(e) });
+    const app = createApp({ services: t.services, version: "x", log: null, logError: (e) => errors.push(e) });
     t.db.exec("DROP TABLE payments");
-    const res = await app.request("/api/payments", { headers: { Authorization: "Bearer x" } });
+    const res = await app.request("/api/payments", { headers: t.bearer });
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: { code: "internal_error", message: "Something went wrong." } });
     expect(errors).toHaveLength(1);

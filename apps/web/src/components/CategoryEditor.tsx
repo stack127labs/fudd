@@ -33,7 +33,7 @@ export function CategoryEditor({ category, onClose }: Props) {
       refresh()
       onClose()
     },
-    onError: (e: Error) => toast(e.message),
+    onError: (e: Error) => toast(e),
   })
 
   const remove = useMutation({
@@ -42,7 +42,7 @@ export function CategoryEditor({ category, onClose }: Props) {
       refresh()
       onClose()
     },
-    onError: (e: Error) => toast(e.message),
+    onError: (e: Error) => toast(e),
   })
 
   // While a save or delete is on its way, nothing else can start and the dialog

@@ -6,8 +6,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// API base URL and token come from apps/android/local.properties (git-ignored).
-// Missing values still build; the app then shows the "Can't reach the server." toast.
+// Build settings from apps/android/local.properties (git-ignored). Nothing in it is needed for a
+// plain build: the server address and sign-in happen in the app, on the Connect screen.
 val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -23,6 +23,11 @@ val buildNumber = Properties().apply {
 // with the same key as the installed app, so debug and release builds both use it.
 val keyStore = localProps.getProperty("fudd.storeFile")?.let { rootProject.file(it) }?.takeIf { it.exists() }
 
+val releaseRepo = localProps.getProperty("fudd.releaseRepo", "").trim().ifEmpty { "stack127labs/fudd" }
+require(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(releaseRepo)) {
+    "fudd.releaseRepo must look like owner/repo, got \"$releaseRepo\""
+}
+
 fun quoted(value: String): String =
     "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
@@ -37,8 +42,8 @@ android {
         versionCode = buildNumber
         versionName = "1.$buildNumber"
 
-        buildConfigField("String", "API_BASE_URL", quoted(localProps.getProperty("fudd.apiBaseUrl", "")))
-        buildConfigField("String", "API_TOKEN", quoted(localProps.getProperty("fudd.apiToken", "")))
+        // The GitHub repo whose releases the app updates from (docs/ui-rules.md, "App updates").
+        buildConfigField("String", "RELEASE_REPO", quoted(releaseRepo))
     }
 
     signingConfigs {

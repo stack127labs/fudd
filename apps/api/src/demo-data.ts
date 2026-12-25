@@ -3,7 +3,7 @@
 
 export const DEMO_TIMEZONE = "Asia/Kolkata";
 
-/** [date YYYY-MM-DD, time HH:MM (Asia/Kolkata), category name, rupees, note] */
+/** [date YYYY-MM-DD, time HH:MM (Asia/Kolkata), category name, amount in the main unit, note] */
 export type DemoPayment = readonly [string, string, string, number, string];
 
 export const DEMO_PAYMENTS: readonly DemoPayment[] = [

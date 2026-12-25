@@ -2,7 +2,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { openDatabase, type DB } from "./db.js";
 import { DEMO_PAYMENTS, DEMO_TIMEZONE } from "./demo-data.js";
-import { rupeesToPaise } from "./money.js";
+import { toMinor } from "./money.js";
 import { createServices } from "./services/index.js";
 import { parsePaidAt } from "./services/payments.js";
 
@@ -18,10 +18,10 @@ export function seedDemo(db: DB, opts: { force?: boolean } = {}): number {
   const services = createServices(db, { timezone: DEMO_TIMEZONE });
   db.transaction(() => {
     if (existing > 0) db.prepare(`DELETE FROM payments`).run();
-    for (const [date, time, category, rupees, note] of DEMO_PAYMENTS) {
+    for (const [date, time, category, amount, note] of DEMO_PAYMENTS) {
       const cat = services.categories.resolve(category);
       services.payments.create({
-        amountMinor: rupeesToPaise(rupees),
+        amountMinor: toMinor(amount),
         categoryId: cat.id,
         note,
         paidAt: parsePaidAt(`${date}T${time}:00`, DEMO_TIMEZONE),

@@ -71,7 +71,22 @@ internal data class CategoryBody(
     val color: String? = null,
 )
 
-/** The Android build published on the server. */
+/** `GET /api/session`. Only [setup] is required: an answer without it is not from fudd. */
+@Serializable
+data class SessionInfo(
+    val setup: Boolean,
+    val signedIn: Boolean = false,
+    val currency: String? = null,
+    val version: String = "",
+)
+
+@Serializable
+internal data class SignInBody(val password: String, val app: String)
+
+@Serializable
+internal data class SignInResponse(val token: String? = null)
+
+/** The Android build published on the server or on GitHub Releases (both answer the same JSON). */
 @Serializable
 data class AppBuild(
     val versionCode: Int,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BEARER, setup, type TestCtx } from "./helpers.js";
+import { nodeEnv, setup, type TestCtx } from "./helpers.js";
 
 let t: TestCtx;
 beforeEach(() => {
@@ -42,11 +42,15 @@ describe("MCP endpoint", () => {
   });
 
   it("works without the full Accept header (plain JSON)", async () => {
-    const res = await t.app.request("/mcp", {
-      method: "POST",
-      headers: { ...BEARER, "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
-    });
+    const res = await t.app.request(
+      "/mcp",
+      {
+        method: "POST",
+        headers: { ...t.bearer, "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      },
+      nodeEnv("127.0.0.1"),
+    );
     expect(res.status).toBe(200);
     expect(((await res.json()) as any).result.tools).toHaveLength(9);
   });
@@ -73,10 +77,11 @@ describe("MCP endpoint", () => {
     expect(r.data.categories[7]).toMatchObject({ name: "Other", is_default: true });
   });
 
-  it("add_payment with rupees and a category name, local paid_at", async () => {
+  it("add_payment with an amount in the main unit and a category name, local paid_at", async () => {
     const r = await t.callTool("add_payment", { amount: 59.5, category: "food", note: "Chai", paid_at: "2026-12-24T13:10" });
     expect(r.isError).toBe(false);
     expect(r.data).toMatchObject({
+      currency: "INR",
       amount: 59.5,
       category: "Food",
       note: "Chai",
@@ -121,6 +126,7 @@ describe("MCP endpoint", () => {
     await t.callTool("add_payment", { amount: 4, category: "Food", paid_at: "2026-11-03T10:00" });
     let r = await t.callTool("list_payments", {});
     expect(r.data.month).toBe("2026-12");
+    expect(r.data.currency).toBe("INR");
     expect(r.data.payments.map((p: any) => p.amount)).toEqual([3, 2, 1]);
     expect(Object.keys(r.data.payments[0]).sort()).toEqual(
       ["amount", "category", "category_id", "id", "note", "paid_at", "paid_at_local"].sort(),
@@ -177,6 +183,7 @@ describe("MCP endpoint", () => {
     expect(r.data).toEqual({
       month: "2026-12",
       tz: "Asia/Kolkata",
+      currency: "INR",
       total: 400,
       payment_count: 2,
       days_counted: 24,
@@ -188,5 +195,48 @@ describe("MCP endpoint", () => {
     });
     r = await t.callTool("get_month_summary", { month: "2026-13" });
     expect(r.isError).toBe(true);
+  });
+});
+
+describe("MCP sign-in and currency", () => {
+  const listTools = (headers: Record<string, string>) => t.mcp("tools/list", {}, 1, headers);
+
+  it("needs a key or a session", async () => {
+    const r = await listTools({});
+    expect(r.status).toBe(401);
+    expect(r.headers.get("www-authenticate")).toBeNull();
+    expect(r.body.error.code).toBe("unauthorized");
+    expect((await listTools({ Authorization: "Bearer fudd_k_nope" })).status).toBe(401);
+  });
+
+  it("accepts a key for AI apps and a session token", async () => {
+    const key = t.services.auth.createKey("Claude").key;
+    expect((await listTools({ Authorization: `Bearer ${key}` })).status).toBe(200);
+    expect((await listTools(t.bearer)).status).toBe(200);
+    // The key's last use is recorded.
+    expect(t.services.auth.listKeys()[0]!.lastUsedAt).toBe("2026-12-24T08:00:00.000Z");
+  });
+
+  it("names the install's currency and never rupees or paise", async () => {
+    t.services.settings.update({ currency: "USD" });
+    const r = await t.mcp("initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "test", version: "1" },
+    });
+    const tools = (await t.mcp("tools/list", {})).body.result.tools;
+    const everything = JSON.stringify([r.body.result, tools]);
+    expect(everything).not.toMatch(/rupee|paise/i);
+    expect(r.body.result.instructions).toContain("USD");
+    expect(tools.find((x: any) => x.name === "add_payment").inputSchema.properties.amount.description).toContain(
+      "USD",
+    );
+    expect(r.body.result.serverInfo.version).toBe("1.8.0");
+    const added = await t.callTool("add_payment", { amount: 12.5, category: "Food" });
+    expect(added.data).toMatchObject({ currency: "USD", amount: 12.5 });
+    const summary = await t.callTool("get_month_summary", {});
+    expect(summary.data).toMatchObject({ currency: "USD", total: 12.5 });
+    const deleted = await t.callTool("delete_payment", { id: added.data.id });
+    expect(deleted.data).toMatchObject({ deleted: true, currency: "USD" });
   });
 });

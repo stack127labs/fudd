@@ -7,6 +7,9 @@
 // (with its version, size and SHA-256) in the folder the API serves: ../api/data/app, or
 // FUDD_APP_DIR. When local.properties has fudd.appRemote=host:/folder (or FUDD_APP_REMOTE is
 // set), it also copies both files to that folder over SSH: that is the server the phone uses.
+// It also writes the two files of a GitHub Release to build/release/: fudd.apk and
+// android.json. Upload both, with exactly those names, to a new release of the repo set in
+// fudd.releaseRepo; phones look at releases/latest/download/android.json.
 // Phones offer the update the next time the app opens.
 // Needs JAVA_HOME (JDK 17) and the signing key from local.properties.
 
@@ -20,6 +23,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const versionFile = path.join(here, 'version.properties')
 const apk = path.join(here, 'app/build/outputs/apk/release/app-release.apk')
 const outDir = path.resolve(here, process.env.FUDD_APP_DIR || '../api/data/app')
+const releaseDir = path.join(here, 'build/release')
 const localProps = existsSync(path.join(here, 'local.properties')) ? readFileSync(path.join(here, 'local.properties'), 'utf8') : ''
 const remote = (process.env.FUDD_APP_REMOTE ?? /^fudd\.appRemote=(.+)$/m.exec(localProps)?.[1] ?? '').trim()
 
@@ -61,6 +65,12 @@ renameSync(path.join(outDir, 'android.apk.tmp'), path.join(outDir, 'android.apk'
 renameSync(path.join(outDir, 'android.json.tmp'), path.join(outDir, 'android.json'))
 
 console.log(`Published fudd ${meta.versionName} (build ${next}, ${(bytes.length / 1048576).toFixed(1)} MB) to ${outDir}`)
+
+// The GitHub Release files: the same APK and JSON, named the way the app asks for them.
+mkdirSync(releaseDir, { recursive: true })
+copyFileSync(apk, path.join(releaseDir, 'fudd.apk'))
+writeFileSync(path.join(releaseDir, 'android.json'), JSON.stringify(meta, null, 2) + '\n')
+console.log(`GitHub Release files: ${path.join(releaseDir, 'fudd.apk')} and ${path.join(releaseDir, 'android.json')}`)
 
 if (remote) {
   // Same rule on the server: upload under temporary names, then rename both.

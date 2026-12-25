@@ -30,7 +30,7 @@ export function CategoriesDialog({ categories, theme, onToggleTheme, onClose }: 
     onSuccess: () => refresh(),
     onError: (e: Error, id) => {
       deleting.current.delete(id)
-      toast(e.message)
+      toast(e)
     },
   })
   const deleteRow = (id: string) => {

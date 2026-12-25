@@ -55,7 +55,7 @@ suspend fun <T> attempt(block: suspend CoroutineScope.() -> T): T? = try {
 } catch (e: CancellationException) {
     throw e
 } catch (e: Throwable) {
-    Toasts.show(e.toastMessage())
+    e.toastMessage()?.let(Toasts::show)
     null
 }
 
@@ -68,7 +68,7 @@ fun currentMonth(): YearMonth = YearMonth.now(deviceZone())
  * (home pill and category counts). [version] goes up after every change so open screens reload,
  * whether the change was made here or in another app ([follow]).
  */
-class FuddStore(val api: ApiClient, private val scope: CoroutineScope) {
+class FuddStore(val api: ApiClient, private val session: Session, private val scope: CoroutineScope) {
     private val _categories = MutableStateFlow<List<Category>?>(null)
     val categories: StateFlow<List<Category>?> = _categories.asStateFlow()
 
@@ -78,26 +78,47 @@ class FuddStore(val api: ApiClient, private val scope: CoroutineScope) {
     private val _version = MutableStateFlow(0)
     val version: StateFlow<Int> = _version.asStateFlow()
 
+    /** Guards [refreshRun] and publishing: [clear] can come from a network thread. */
+    private val lock = Any()
     private var refreshRun = 0
 
     /**
-     * Reload categories and this month's summary. One toast at most for the pair.
+     * Reload categories, this month's summary and the install's currency. One toast at most.
      * Only the newest refresh publishes, so a slow old answer cannot replace newer data.
+     * The currency is read quietly: it only changes how amounts look.
      */
     fun refresh() {
-        val run = ++refreshRun
+        if (!session.current.signedIn) return
+        val run = synchronized(lock) { ++refreshRun }
         scope.launch {
             attempt {
                 val month = currentMonth()
+                val info = async { api.sessionInfo() }
                 val cats = async { api.categories() }
                 val sum = async { api.summary(month, deviceTz()) }
                 val newCats = cats.await()
                 val newSum = sum.await()
-                if (run == refreshRun) {
-                    _categories.value = newCats
-                    _homeSummary.value = newSum
+                val currency = info.await()?.currency
+                synchronized(lock) {
+                    if (run == refreshRun) {
+                        if (currency != null) session.setCurrency(currency)
+                        _categories.value = newCats
+                        _homeSummary.value = newSum
+                    }
                 }
             }
+        }
+    }
+
+    /**
+     * Whenever the session's token changes ([Session.onTokenChange]): nothing of the old session
+     * stays on screen, and its late answers are dropped.
+     */
+    fun clear() {
+        synchronized(lock) {
+            refreshRun++
+            _categories.value = null
+            _homeSummary.value = null
         }
     }
 
@@ -123,7 +144,7 @@ class FuddStore(val api: ApiClient, private val scope: CoroutineScope) {
 
     /**
      * Live updates. Follows the server's change stream until cancelled, so run it only while
-     * the app is on screen. A change made in any app reloads what this one shows, and so does
+     * the app is on screen and signed in. A change made in any app reloads what this one shows, and so does
      * every new connection, because changes made before it was open were missed.
      * A stream that fails is retried quietly: no toast, the next connection reloads everything.
      */

@@ -45,6 +45,9 @@ class CategoriesViewModel(
 
     fun toggleTheme() = Services.theme.toggle()
 
+    /** At once, with no confirmation. The app then opens Connect with the address filled in. */
+    fun signOut() = Services.signOut()
+
     fun openNew() {
         sheet++
         saved[K_ID] = ""

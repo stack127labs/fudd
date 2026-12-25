@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { eventsResponse, MAX_STREAMS } from "../src/http/events.js";
 import { Changes } from "../src/services/changes.js";
-import { BEARER, setup, type TestCtx } from "./helpers.js";
+import { setup, type TestCtx } from "./helpers.js";
 
 let t: TestCtx;
 beforeEach(() => {
@@ -75,10 +75,33 @@ const defaultCategory = async () =>
   (await t.json("GET", "/api/categories")).body.categories.find((c: any) => c.isDefault).id as string;
 
 describe("GET /api/events", () => {
-  it("needs the token", async () => {
+  it("needs sign-in", async () => {
     const res = await t.req("GET", "/api/events", undefined, {});
     expect(res.status).toBe(401);
     expect(t.services.changes.size).toBe(0);
+  });
+
+  it("opens with the cookie or a key for AI apps", async () => {
+    const ways: Record<string, string>[] = [
+      { Cookie: `fudd_session=${t.token}` },
+      { Authorization: `Bearer ${t.services.auth.createKey("Claude").key}` },
+    ];
+    for (const headers of ways) {
+      const res = await t.req("GET", "/api/events", undefined, headers);
+      expect(res.status).toBe(200);
+      const stream = listen(res);
+      expect(await stream.next()).toBe("ready");
+      await stream.leave();
+    }
+  });
+
+  it("says changed when the currency changes", async () => {
+    const stream = await open();
+    expect((await t.json("PATCH", "/api/settings", { currency: "GBP" })).status).toBe(200);
+    expect(await stream.next()).toBe("changed");
+    expect((await t.json("PATCH", "/api/settings", { currency: "nope" })).status).toBe(400);
+    expect(await stream.quiet()).toBe(true);
+    await stream.leave();
   });
 
   it("is an event stream that proxies must not hold back", async () => {
@@ -190,10 +213,53 @@ describe("GET /api/events", () => {
   });
 });
 
+describe("a stream whose sign-in ended", () => {
+  const sessionId = () => (t.db.prepare(`SELECT id FROM sessions`).get() as { id: string }).id;
+
+  it("is closed by the next change instead of hearing about it", async () => {
+    const stream = await open();
+    t.services.auth.endSession(sessionId());
+    t.services.changes.emit();
+    expect(await stream.next()).toBeNull();
+    expect(t.services.changes.size).toBe(0);
+  });
+
+  it("is closed after reset-key and after its key is deleted", async () => {
+    const key = t.services.auth.createKey("Claude");
+    const res = await t.req("GET", "/api/events", undefined, { Authorization: `Bearer ${key.key}` });
+    const withKey = listen(res);
+    expect(await withKey.next()).toBe("ready");
+    const withSession = await open();
+    expect(t.services.changes.size).toBe(2);
+
+    t.services.auth.deleteKey(key.id);
+    t.services.changes.emit();
+    expect(await withKey.next()).toBeNull();
+    expect(await withSession.next()).toBe("changed");
+    expect(t.services.changes.size).toBe(1);
+
+    t.services.auth.resetKey();
+    t.services.changes.emit();
+    expect(await withSession.next()).toBeNull();
+    expect(t.services.changes.size).toBe(0);
+  });
+
+  it("is closed by the next ping when nothing changes", async () => {
+    const changes = new Changes();
+    let allowed = true;
+    const stream = listen(eventsResponse(changes, () => allowed, 10)!);
+    expect(await stream.next()).toBe("ready");
+    expect(await stream.next()).toBe("ping");
+    allowed = false;
+    expect(await stream.next()).toBeNull();
+    expect(changes.size).toBe(0);
+  });
+});
+
 describe("the stream itself", () => {
   it("sends a ping event while nothing changes", async () => {
     const changes = new Changes();
-    const stream = listen(eventsResponse(changes, 10)!);
+    const stream = listen(eventsResponse(changes, () => true, 10)!);
     expect(await stream.block()).toContain("event: ready");
     expect(await stream.block()).toBe("event: ping\ndata: 1");
     expect(await stream.next()).toBe("ping");
@@ -232,7 +298,7 @@ describe("over a real connection", () => {
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
       const abort = new AbortController();
-      const res = await fetch(`${base}/api/events`, { headers: BEARER, signal: abort.signal });
+      const res = await fetch(`${base}/api/events`, { headers: t.bearer, signal: abort.signal });
       expect(res.status).toBe(200);
       const stream = listen(res);
       expect(await stream.next()).toBe("ready");
@@ -240,7 +306,7 @@ describe("over a real connection", () => {
       const categoryId = await defaultCategory();
       const made = await fetch(`${base}/api/payments`, {
         method: "POST",
-        headers: { ...BEARER, "Content-Type": "application/json" },
+        headers: { ...t.bearer, "Content-Type": "application/json" },
         body: JSON.stringify({ amountMinor: 500, categoryId }),
       });
       expect(made.status).toBe(201);

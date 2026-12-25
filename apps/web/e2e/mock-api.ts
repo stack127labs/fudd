@@ -58,10 +58,10 @@ function seedCategories(): MockCategory[] {
 function seedPayments(): MockPayment[] {
   const out: MockPayment[] = []
   let n = 0
-  const add = (cat: string, rupees: number, note: string, d: number, h: number, mi: number) => {
+  const add = (cat: string, whole: number, note: string, d: number, h: number, mi: number) => {
     n += 1
     const paidAt = ist(2026, 12, d, h, mi)
-    out.push({ id: `p${n}`, amountMinor: rupees * 100, categoryId: cat, note, paidAt, createdAt: paidAt, updatedAt: paidAt })
+    out.push({ id: `p${n}`, amountMinor: whole * 100, categoryId: cat, note, paidAt, createdAt: paidAt, updatedAt: paidAt })
   }
   // Rows visible in the mockup.
   add('food', 480, 'Lunch', 24, 13, 10)
@@ -79,7 +79,7 @@ function seedPayments(): MockPayment[] {
 
   // Filler on 2–21 December so the month totals match the mockup.
   const fill: [string, number, number, string][] = [
-    // category, count, rupees total, note
+    // category, count, total, note
     ['groc', 7, 7240 - 1250 - 460, 'Groceries run'],
     ['food', 11, 5860 - 480 - 220 - 180, 'Meal'],
     ['bill', 3, 4120 - 1460, 'Bill'],
@@ -110,14 +110,55 @@ function err(route: Route, status: number, code: string, message: string) {
   return json(route, status, { error: { code, message } })
 }
 
+export interface MockKey {
+  id: string
+  name: string
+  start: string
+  createdAt: string
+  lastUsedAt: string | null
+  key: string
+}
+
+/** Where a test starts: a set-up install with the browser signed in, unless it says otherwise. */
+export interface MockStart {
+  setup?: boolean
+  signedIn?: boolean
+  currency?: string | null
+}
+
+export const SETUP_CODE = 'K7QM-2XPA'
+export const SIGN_IN_KEY = 'correct horse battery'
+
+const CURRENCY_CODES = new Set([
+  'INR', 'USD', 'EUR', 'GBP', 'JPY', 'CNY', 'AUD', 'CAD', 'NZD', 'SGD', 'HKD', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'AED', 'SAR',
+  'ILS', 'TRY', 'ZAR', 'NGN', 'KES', 'EGP', 'BRL', 'MXN', 'IDR', 'MYR', 'PHP', 'THB', 'VND', 'KRW', 'PKR', 'BDT', 'LKR', 'NPR',
+])
+
 export class MockApi {
   categories = seedCategories()
   payments = seedPayments()
+  /** Whether the sign-in key has been chosen (`POST /api/setup` done). */
+  setup = true
+  /** Stands in for the `fudd_session` cookie: true while this browser has a working session. */
+  signedIn = true
+  password = SIGN_IN_KEY
+  currency: string | null = 'INR'
+  keys: MockKey[] = []
   /** Paths hit, e.g. "GET /api/summary?month=2026-12&tz=Asia/Kolkata". */
   log: string[] = []
   /** Next request matching this method+path prefix fails with this error. */
   failNext: { method: string; path: string; status: number; message: string } | null = null
   seq = 1000
+
+  constructor(start: MockStart = {}) {
+    if (start.setup === false) {
+      this.setup = false
+      this.signedIn = false
+      this.currency = null
+    }
+    if (start.signedIn !== undefined) this.signedIn = start.signedIn
+    if (start.currency !== undefined) this.currency = start.currency
+  }
 
   async install(page: Page) {
     await page.route('**/api/**', (route) => this.handle(route))
@@ -185,6 +226,72 @@ export class MockApi {
     const now = new Date().toISOString()
 
     if (path === '/api/health') return json(route, 200, { ok: true })
+
+    // ---- Auth (docs/api.md "Auth"): these routes need no sign-in.
+    if (path === '/api/session' && method === 'GET') {
+      return json(route, 200, { setup: this.setup, signedIn: this.signedIn, currency: this.currency, version: '1.8' })
+    }
+    if (path === '/api/setup' && method === 'POST') {
+      if (this.setup) return err(route, 409, 'already_set_up', 'This fudd is already set up.')
+      if (String(body.code ?? '').replace(/-/g, '').toUpperCase() !== SETUP_CODE.replace('-', ''))
+        return err(route, 403, 'wrong_setup_code', 'That setup code is wrong.')
+      const password = String(body.password ?? '')
+      if (password.length < 8) return err(route, 400, 'validation_error', 'The sign-in key must be at least 8 characters.')
+      if (this.currency === null) {
+        if (!CURRENCY_CODES.has(body.currency)) return err(route, 400, 'validation_error', 'Unknown currency.')
+        this.currency = body.currency
+      }
+      this.setup = true
+      this.password = password
+      this.signedIn = true
+      return json(route, 201, { signedIn: true })
+    }
+    if (path === '/api/sign-in' && method === 'POST') {
+      if (!this.setup) return err(route, 409, 'not_set_up', 'Finish setup in the browser first.')
+      if (body.password !== this.password) return err(route, 401, 'wrong_password', 'That sign-in key is wrong.')
+      this.signedIn = true
+      return json(route, 200, { signedIn: true })
+    }
+    if (path === '/api/sign-out' && method === 'POST') {
+      this.signedIn = false
+      return json(route, 204)
+    }
+
+    // Every other route needs the session.
+    if (!this.signedIn) return err(route, 401, 'unauthorized', 'Sign in first.')
+
+    if (path === '/api/password' && method === 'POST') {
+      if (body.current !== this.password) return err(route, 401, 'wrong_password', 'That sign-in key is wrong.')
+      if (String(body.new ?? '').length < 8) return err(route, 400, 'validation_error', 'The sign-in key must be at least 8 characters.')
+      this.password = body.new
+      return json(route, 204)
+    }
+    if (path === '/api/keys' && method === 'GET') {
+      return json(route, 200, { keys: this.keys.map(({ key: _, ...k }) => k) })
+    }
+    if (path === '/api/keys' && method === 'POST') {
+      const name = String(body.name ?? '').trim()
+      if (!name || name.length > 40) return err(route, 400, 'validation_error', 'Name must be 1 to 40 characters.')
+      if (this.keys.length >= 10) return err(route, 409, 'too_many_keys', 'Delete a key first.')
+      const n = this.seq++
+      const key = `fudd_k_${n.toString(16).padStart(4, '0')}x7Qp2LmZ9vR4tB8wK3nY6cH1dF5g`
+      const made: MockKey = { id: `k${n}`, name, start: key.slice(0, 11), createdAt: now, lastUsedAt: null, key }
+      this.keys.unshift(made)
+      return json(route, 201, made)
+    }
+    const keyMatch = /^\/api\/keys\/([^/]+)$/.exec(path)
+    if (keyMatch && method === 'DELETE') {
+      const before = this.keys.length
+      this.keys = this.keys.filter((k) => k.id !== decodeURIComponent(keyMatch[1]))
+      if (this.keys.length === before) return err(route, 404, 'not_found', 'Key not found.')
+      return json(route, 204)
+    }
+    if (path === '/api/settings' && method === 'GET') return json(route, 200, { currency: this.currency })
+    if (path === '/api/settings' && method === 'PATCH') {
+      if (!CURRENCY_CODES.has(body.currency)) return err(route, 400, 'validation_error', 'Unknown currency.')
+      this.currency = body.currency
+      return json(route, 200, { currency: this.currency })
+    }
 
     if (path === '/api/categories' && method === 'GET') {
       return json(route, 200, { categories: [...this.categories].sort((a, b) => a.position - b.position) })
@@ -278,8 +385,8 @@ export class MockApi {
   }
 }
 
-export async function setupPage(page: Page): Promise<MockApi> {
-  const api = new MockApi()
+export async function setupPage(page: Page, start: MockStart = {}): Promise<MockApi> {
+  const api = new MockApi(start)
   await page.clock.setFixedTime(new Date(NOW))
   await api.install(page)
   // Stand-in for the live change stream (GET /api/events): a test sends the events itself with `live`.

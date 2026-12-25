@@ -1,0 +1,23 @@
+# Only apps/api and apps/web go into the image; everything else stays out of the build.
+**/node_modules
+**/dist
+**/.DS_Store
+.git
+.github
+.env
+.env.*
+*.db
+*.db-shm
+*.db-wal
+apps/android
+apps/api/data
+apps/api/test
+apps/web/screenshots
+apps/web/test-results
+apps/web/playwright-report
+deploy
+design
+docs
+README.md
+Dockerfile
+compose.yaml

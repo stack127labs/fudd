@@ -1,30 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { assertAmountMinor, rupeesToPaise } from "../src/money.js";
+import { assertAmountMinor, toMinor } from "../src/money.js";
 
-describe("rupeesToPaise", () => {
+describe("toMinor", () => {
   it("converts without float errors", () => {
-    expect(rupeesToPaise(59.5)).toBe(5950);
-    expect(rupeesToPaise(480)).toBe(48000);
-    expect(rupeesToPaise(0.29)).toBe(29); // 0.29 * 100 = 28.999999999999996
-    expect(rupeesToPaise(1.15)).toBe(115); // 1.15 * 100 = 114.99999999999999
-    expect(rupeesToPaise(19.99)).toBe(1999);
-    expect(rupeesToPaise(0.01)).toBe(1);
-    expect(rupeesToPaise(999999999.99)).toBe(99999999999);
+    expect(toMinor(59.5)).toBe(5950);
+    expect(toMinor(480)).toBe(48000);
+    expect(toMinor(0.29)).toBe(29); // 0.29 * 100 = 28.999999999999996
+    expect(toMinor(1.15)).toBe(115); // 1.15 * 100 = 114.99999999999999
+    expect(toMinor(19.99)).toBe(1999);
+    expect(toMinor(0.01)).toBe(1);
+    expect(toMinor(999999999.99)).toBe(99999999999);
   });
 
   it("rejects more than 2 decimals, zero, negatives and too large", () => {
-    expect(() => rupeesToPaise(1.234)).toThrow("at most 2 decimals");
-    expect(() => rupeesToPaise(1e-7)).toThrow("at most 2 decimals");
-    expect(() => rupeesToPaise(0)).toThrow("more than zero");
-    expect(() => rupeesToPaise(-5)).toThrow("more than zero");
-    expect(() => rupeesToPaise(1000000000)).toThrow("too large");
-    expect(() => rupeesToPaise(1e25)).toThrow("too large");
-    expect(() => rupeesToPaise(Number.NaN)).toThrow();
+    expect(() => toMinor(1.234)).toThrow("at most 2 decimals");
+    expect(() => toMinor(1e-7)).toThrow("at most 2 decimals");
+    expect(() => toMinor(0)).toThrow("more than zero");
+    expect(() => toMinor(-5)).toThrow("more than zero");
+    expect(() => toMinor(1000000000)).toThrow("too large");
+    expect(() => toMinor(1e25)).toThrow("too large");
+    expect(() => toMinor(Number.NaN)).toThrow();
   });
 });
 
 describe("assertAmountMinor", () => {
-  it("accepts whole positive paise up to the limit", () => {
+  it("accepts whole positive hundredths up to the limit", () => {
     expect(assertAmountMinor(1)).toBe(1);
     expect(assertAmountMinor(99_999_999_999)).toBe(99_999_999_999);
   });

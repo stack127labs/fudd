@@ -4,15 +4,25 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.fudd.Services
 import app.fudd.data.Payment
 import app.fudd.ui.categories.CategoriesScreen
+import app.fudd.ui.connect.ConnectScreen
 import app.fudd.ui.editor.EditorScreen
 import app.fudd.ui.history.HistoryScreen
 import kotlinx.serialization.Serializable
+
+@Serializable
+object ConnectRoute
 
 @Serializable
 object AddRoute
@@ -40,17 +50,36 @@ fun NavHostController.goBack() {
     if (previousBackStackEntry != null) popBackStack()
 }
 
+/**
+ * Signed in, the app opens on Add payment; signed out, on Connect. A sign-in, a sign-out or a
+ * session the server no longer accepts swaps the whole back stack, so back never returns to the
+ * other side.
+ */
 @Composable
 fun FuddNavHost() {
     val nav = rememberNavController()
+    val session by Services.session.state.collectAsStateWithLifecycle()
+    val signedIn = session.signedIn
+    val start = remember { if (Services.session.current.signedIn) AddRoute else ConnectRoute }
+    LaunchedEffect(signedIn) {
+        val onConnect = nav.currentDestination?.hasRoute<ConnectRoute>() == true
+        if (signedIn == !onConnect) return@LaunchedEffect
+        nav.navigate(if (signedIn) AddRoute else ConnectRoute) {
+            popUpTo(nav.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
     NavHost(
         navController = nav,
-        startDestination = AddRoute,
+        startDestination = start,
         enterTransition = { fadeIn(tween(180)) },
         exitTransition = { fadeOut(tween(180)) },
         popEnterTransition = { fadeIn(tween(180)) },
         popExitTransition = { fadeOut(tween(180)) },
     ) {
+        composable<ConnectRoute> {
+            ConnectScreen()
+        }
         composable<AddRoute> {
             EditorScreen(
                 onBack = {},

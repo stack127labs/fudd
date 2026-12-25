@@ -1,0 +1,27 @@
+# fudd with Docker Compose. Start it with `docker compose up -d`, then read the setup code with
+#   docker compose logs fudd | grep "setup code"
+# and open http://127.0.0.1:8787. The full guide is docs/self-host.md.
+services:
+  fudd:
+    build: .
+    image: fudd:local
+    restart: unless-stopped
+    # Optional settings (FUDD_TIMEZONE, FUDD_TRUST_PROXY). Copy .env.example to .env to use it.
+    env_file:
+      - path: .env
+        required: false
+    # These belong to the image, so a PORT or FUDD_DB_PATH meant for a plain install can't break it.
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8787"
+      FUDD_DB_PATH: /data/fudd.db
+    # Only this machine can reach it. Put a reverse proxy with HTTPS in front, or put the machine's
+    # private-network address on the left (for example "100.64.0.5:8787:8787"). A bare "8787:8787"
+    # opens it on every network the machine is on, the public internet included.
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - fudd-data:/data
+
+volumes:
+  fudd-data:

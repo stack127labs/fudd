@@ -1,8 +1,24 @@
-import type { Category, Payment, Summary } from './types'
+import type { ApiKey, Category, Payment, Session, Settings, Summary } from './types'
 
 export const NO_SERVER = "Can't reach the server."
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  /** The API's `error.code`; empty when there was no real answer. */
+  readonly code: string
+  constructor(message: string, code = '') {
+    super(message)
+    this.code = code
+  }
+}
+
+/** The session ended or never existed: the app shows Sign in instead of a toast. */
+export const isSignedOut = (e: unknown) => e instanceof ApiError && e.code === 'unauthorized'
+
+let onSignedOut: () => void = () => {}
+/** Called on every `401 unauthorized`, from any request. */
+export function whenSignedOut(fn: () => void) {
+  onSignedOut = fn
+}
 
 async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   let res: Response
@@ -26,9 +42,12 @@ async function request<T>(path: string, init: { method?: string; body?: unknown 
     data = null
   }
   if (!res.ok) {
-    const message = (data as { error?: { message?: unknown } } | null)?.error?.message
+    const error = (data as { error?: { message?: unknown; code?: unknown } } | null)?.error
+    const code = typeof error?.code === 'string' ? error.code : ''
+    if (res.status === 401 && code === 'unauthorized') onSignedOut()
     // A non-JSON error (for example a proxy that could not reach the API) means no real answer.
-    throw new ApiError(typeof message === 'string' && message ? message : NO_SERVER)
+    if (typeof error?.message !== 'string' || !error.message) throw new ApiError(NO_SERVER)
+    throw new ApiError(error.message, code)
   }
   if (data === null) throw new ApiError(NO_SERVER)
   return data as T
@@ -41,6 +60,20 @@ const q = (params: Record<string, string | undefined>) => {
 }
 
 export const api = {
+  // The session is an HttpOnly cookie (`fudd_session`) that the browser keeps; the page never sees it.
+  session: () => request<Session>('/api/session'),
+  setup: (body: { code: string; password: string; currency: string }) => request<unknown>('/api/setup', { method: 'POST', body }),
+  signIn: (password: string) => request<unknown>('/api/sign-in', { method: 'POST', body: { password } }),
+  signOut: () => request<void>('/api/sign-out', { method: 'POST' }),
+  changePassword: (current: string, next: string) =>
+    request<void>('/api/password', { method: 'POST', body: { current, new: next } }),
+
+  keys: () => request<{ keys: ApiKey[] }>('/api/keys').then((r) => r.keys),
+  createKey: (name: string) => request<ApiKey & { key: string }>('/api/keys', { method: 'POST', body: { name } }),
+  deleteKey: (id: string) => request<void>(`/api/keys/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  updateSettings: (body: Partial<Settings>) => request<Settings>('/api/settings', { method: 'PATCH', body }),
+
   categories: () => request<{ categories: Category[] }>('/api/categories').then((r) => r.categories),
   createCategory: (body: { name: string; emoji: string; color: string }) =>
     request<Category>('/api/categories', { method: 'POST', body }),

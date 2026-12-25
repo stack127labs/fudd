@@ -3,13 +3,14 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { AppError, INTERNAL_MESSAGE, validation } from "./errors.js";
-import { paiseToRupees, rupeesToPaise } from "./money.js";
+import { VERSION } from "./config.js";
+import { toMajor, toMinor } from "./money.js";
 import type { Services } from "./services/index.js";
 import type { Category } from "./services/categories.js";
 import { parsePaidAt, type Payment } from "./services/payments.js";
 import { formatLocal } from "./time.js";
 
-const SERVER_INFO = { name: "fudd", version: "0.1.0" };
+const SERVER_INFO = { name: "fudd", version: VERSION };
 
 const DEFAULT_EMOJI = "📦";
 const DEFAULT_COLOR = "#9A8F8A";
@@ -22,8 +23,13 @@ function toolError(message: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text: message }] };
 }
 
-/** Run a tool body; service errors become MCP tool errors with the same message. */
-function run(fn: () => unknown, log: (err: unknown) => void): CallToolResult {
+/**
+ * Run a tool body; service errors become MCP tool errors with the same message.
+ * `allowed` is asked first, in the same tick as the tool's work: the key or session may have
+ * been ended while the request was on its way.
+ */
+function runTool(fn: () => unknown, log: (err: unknown) => void, allowed: () => boolean): CallToolResult {
+  if (!allowed()) return toolError("Sign in first.");
   try {
     return text(fn());
   } catch (err) {
@@ -37,11 +43,18 @@ function categoryOut(c: Category) {
   return { id: c.id, name: c.name, emoji: c.emoji, color: c.color, is_default: c.isDefault };
 }
 
-export function buildMcpServer(services: Services, log: (err: unknown) => void = console.error): McpServer {
+export function buildMcpServer(
+  services: Services,
+  log: (err: unknown) => void = console.error,
+  allowed: () => boolean = () => true,
+): McpServer {
   const { categories, payments, summary, timezone } = services;
+  const run = (fn: () => unknown) => runTool(fn, log, allowed);
+  // Every MCP request needs sign-in, which only exists once setup has stored a currency.
+  const currency = services.settings.get().currency ?? "the install's currency";
   const server = new McpServer(SERVER_INFO, {
     instructions:
-      `fudd records personal spending in Indian rupees. Amounts are rupees with at most 2 decimals. ` +
+      `fudd records personal spending in ${currency}. Amounts are in ${currency} with at most 2 decimals. ` +
       `Categories can be given by name or id. Months are YYYY-MM in ${timezone}.`,
   });
 
@@ -50,7 +63,7 @@ export function buildMcpServer(services: Services, log: (err: unknown) => void =
     const paidAt = Date.parse(p.paidAt);
     return {
       id: p.id,
-      amount: paiseToRupees(p.amountMinor),
+      amount: toMajor(p.amountMinor),
       category: map.get(p.categoryId) ?? null,
       category_id: p.categoryId,
       note: p.note,
@@ -59,7 +72,7 @@ export function buildMcpServer(services: Services, log: (err: unknown) => void =
     };
   };
 
-  const amountSchema = z.number().describe("Amount in rupees, at most 2 decimals, for example 480 or 59.5.");
+  const amountSchema = z.number().describe(`Amount in ${currency}, at most 2 decimals, for example 480 or 59.5.`);
   const categorySchema = z.string().describe("Category id or name (case-insensitive), for example Food.");
   const paidAtSchema = z
     .string()
@@ -69,7 +82,7 @@ export function buildMcpServer(services: Services, log: (err: unknown) => void =
   server.registerTool(
     "list_categories",
     { description: "List every spending category, in display order.", inputSchema: {} },
-    async () => run(() => ({ categories: categories.list().map(categoryOut) }), log),
+    async () => run(() => ({ categories: categories.list().map(categoryOut) })),
   );
 
   server.registerTool(
@@ -83,12 +96,8 @@ export function buildMcpServer(services: Services, log: (err: unknown) => void =
       },
     },
     async ({ name, emoji, color }) =>
-      run(
-        () =>
-          categoryOut(
-            categories.create({ name, emoji: emoji ?? DEFAULT_EMOJI, color: color ?? DEFAULT_COLOR }),
-          ),
-        log,
+      run(() =>
+        categoryOut(categories.create({ name, emoji: emoji ?? DEFAULT_EMOJI, color: color ?? DEFAULT_COLOR })),
       ),
   );
 
@@ -107,7 +116,7 @@ export function buildMcpServer(services: Services, log: (err: unknown) => void =
       run(() => {
         const target = categories.resolve(category);
         return categoryOut(categories.update(target.id, { name, emoji, color }));
-      }, log),
+      }),
   );
 
   server.registerTool(
@@ -127,13 +136,13 @@ export function buildMcpServer(services: Services, log: (err: unknown) => void =
           payments_moved: result.movedCount,
           moved_to: result.movedTo.name,
         };
-      }, log),
+      }),
   );
 
   server.registerTool(
     "add_payment",
     {
-      description: "Record a payment (money spent).",
+      description: `Record a payment (money spent), in ${currency}.`,
       inputSchema: {
         amount: amountSchema,
         category: categorySchema,
@@ -143,11 +152,11 @@ export function buildMcpServer(services: Services, log: (err: unknown) => void =
     },
     async ({ amount, category, note, paid_at }) =>
       run(() => {
-        const amountMinor = rupeesToPaise(amount);
+        const amountMinor = toMinor(amount);
         const target = categories.resolve(category);
         const paidAt = paid_at !== undefined ? parsePaidAt(paid_at, timezone) : undefined;
-        return paymentOut(payments.create({ amountMinor, categoryId: target.id, note, paidAt }));
-      }, log),
+        return { currency, ...paymentOut(payments.create({ amountMinor, categoryId: target.id, note, paidAt })) };
+      }),
   );
 
   server.registerTool(
@@ -172,9 +181,10 @@ export function buildMcpServer(services: Services, log: (err: unknown) => void =
         return {
           month: result.month,
           tz: result.tz,
+          currency,
           payments: result.payments.map((p) => paymentOut(p, names)),
         };
-      }, log),
+      }),
   );
 
   server.registerTool(
@@ -192,11 +202,11 @@ export function buildMcpServer(services: Services, log: (err: unknown) => void =
     async ({ id, amount, category, note, paid_at }) =>
       run(() => {
         payments.get(id);
-        const amountMinor = amount !== undefined ? rupeesToPaise(amount) : undefined;
+        const amountMinor = amount !== undefined ? toMinor(amount) : undefined;
         const categoryId = category !== undefined ? categories.resolve(category).id : undefined;
         const paidAt = paid_at !== undefined ? parsePaidAt(paid_at, timezone) : undefined;
-        return paymentOut(payments.update(id, { amountMinor, categoryId, note, paidAt }));
-      }, log),
+        return { currency, ...paymentOut(payments.update(id, { amountMinor, categoryId, note, paidAt })) };
+      }),
   );
 
   server.registerTool(
@@ -205,14 +215,14 @@ export function buildMcpServer(services: Services, log: (err: unknown) => void =
     async ({ id }) =>
       run(() => {
         const deleted = payments.remove(id);
-        return { deleted: true, payment: paymentOut(deleted) };
-      }, log),
+        return { deleted: true, currency, payment: paymentOut(deleted) };
+      }),
   );
 
   server.registerTool(
     "get_month_summary",
     {
-      description: "Total spent in a month, payment count, average per day, and totals per category.",
+      description: `Total spent in a month (in ${currency}), payment count, average per day, and totals per category.`,
       inputSchema: { month: monthSchema.optional() },
     },
     async ({ month }) =>
@@ -222,19 +232,20 @@ export function buildMcpServer(services: Services, log: (err: unknown) => void =
         return {
           month: s.month,
           tz: s.tz,
-          total: paiseToRupees(s.totalMinor),
+          currency,
+          total: toMajor(s.totalMinor),
           payment_count: s.paymentCount,
           days_counted: s.daysCounted,
-          average_per_day: paiseToRupees(s.averagePerDayMinor),
+          average_per_day: toMajor(s.averagePerDayMinor),
           by_category: s.byCategory.map((c) => ({
             category: byId.get(c.categoryId)?.name ?? null,
             category_id: c.categoryId,
-            total: paiseToRupees(c.totalMinor),
+            total: toMajor(c.totalMinor),
             count: c.paymentCount,
             share: c.share,
           })),
         };
-      }, log),
+      }),
   );
 
   return server;
@@ -245,6 +256,7 @@ export async function handleMcpRequest(
   req: Request,
   services: Services,
   log: (err: unknown) => void = console.error,
+  allowed: () => boolean = () => true,
 ): Promise<Response> {
   // The transport requires clients to accept both JSON and SSE. Fill in a
   // missing or wildcard Accept so simple clients (curl) work too; responses
@@ -255,7 +267,7 @@ export async function handleMcpRequest(
     headers.set("accept", "application/json, text/event-stream");
     req = new Request(req, { headers });
   }
-  const server = buildMcpServer(services, log);
+  const server = buildMcpServer(services, log, allowed);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

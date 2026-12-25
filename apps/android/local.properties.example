@@ -1,8 +1,10 @@
-# Copy to local.properties (git-ignored) and fill in.
+# Copy to local.properties (git-ignored) and fill in. Everything is optional for a debug build:
+# the server address and sign-in key are entered in the app, on the Connect screen.
 # sdk.dir=/path/to/android/sdk
-# From the emulator, the host machine is 10.0.2.2.
-fudd.apiBaseUrl=http://10.0.2.2:8787
-fudd.apiToken=replace-with-FUDD_API_TOKEN
+
+# The GitHub repo the app looks at for official builds (releases/latest/download/android.json).
+# Default: stack127labs/fudd. Set it when you publish builds from your own fork.
+# fudd.releaseRepo=stack127labs/fudd
 
 # Signing key (optional for a plain debug build, needed to publish updates).
 # Android only installs an update signed with the same key as the installed app.
@@ -12,5 +14,6 @@ fudd.apiToken=replace-with-FUDD_API_TOKEN
 # fudd.keyPassword=
 
 # Where publish.mjs also copies each new build, over SSH: the app folder of the server the
-# phone uses. Leave out when the server runs on this machine.
-# fudd.appRemote=homelab:/srv/data/projects/fudd/apps/api/data/app
+# phone uses. Leave out when the server runs on this machine, or when you only publish to
+# GitHub Releases.
+# fudd.appRemote=host:/path/to/fudd/apps/api/data/app

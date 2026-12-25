@@ -85,6 +85,7 @@ fun CategoriesScreen(onBack: () -> Unit) {
             dark = dark,
             onBack = onBack,
             onTheme = vm::toggleTheme,
+            onSignOut = vm::signOut,
             onEdit = vm::openEdit,
             onNew = vm::openNew,
         )
@@ -112,6 +113,7 @@ fun CategoriesContent(
     dark: Boolean,
     onBack: () -> Unit,
     onTheme: () -> Unit,
+    onSignOut: () -> Unit,
     onEdit: (Category) -> Unit,
     onNew: () -> Unit,
 ) {
@@ -141,6 +143,7 @@ fun CategoriesContent(
                 if (dark) "Switch to light theme" else "Switch to dark theme",
                 onClick = onTheme,
             )
+            IconCircle(FuddIcons.SignOut, "Sign out", onClick = onSignOut)
         }
         LazyColumn(
             Modifier.weight(1f),

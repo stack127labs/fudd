@@ -1,8 +1,9 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { api } from '../api'
-import { formatDateField } from '../format'
+import { currencySymbol, formatDateField } from '../format'
 import { amountToMinor, chipOrder, minorToAmount, nextAmount } from '../logic'
+import { useCurrency } from '../session'
 import { useToast } from '../toast'
 import type { Category, Payment } from '../types'
 import { DateTimePicker } from './DateTimePicker'
@@ -22,6 +23,7 @@ export function PaymentDialog({ categories, payment, onClose }: Props) {
   const refresh = useRefreshAll()
   const ids = { amount: useId(), cat: useId(), date: useId(), note: useId() }
   const amountRef = useRef<HTMLInputElement>(null)
+  const symbol = currencySymbol(useCurrency())
   const [pickerOpen, setPickerOpen] = useState(false)
 
   // Chip order is fixed when the dialog opens.
@@ -44,7 +46,7 @@ export function PaymentDialog({ categories, payment, onClose }: Props) {
       refresh()
       onClose()
     },
-    onError: (e: Error) => toast(e.message),
+    onError: (e: Error) => toast(e),
   })
 
   const remove = useMutation({
@@ -53,7 +55,7 @@ export function PaymentDialog({ categories, payment, onClose }: Props) {
       refresh()
       onClose()
     },
-    onError: (e: Error) => toast(e.message),
+    onError: (e: Error) => toast(e),
   })
 
   // While a save or delete is on its way, nothing else can start and the dialog
@@ -77,7 +79,7 @@ export function PaymentDialog({ categories, payment, onClose }: Props) {
     <Dialog title={payment ? 'Edit payment' : 'Add payment'} className="pay-dialog" onClose={close} initialFocus={amountRef}>
       <form onSubmit={submit} onKeyDown={enterSubmits} noValidate>
         <div className="amt-in">
-          <i aria-hidden="true">₹</i>
+          <i aria-hidden="true">{symbol}</i>
           <input
             ref={amountRef}
             id={ids.amount}

@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { ConfigError, loadConfig } from "./config.js";
+import { ConfigError, loadConfig, VERSION } from "./config.js";
 import { openDatabase } from "./db.js";
 import { createApp } from "./http/app.js";
 import { createServices } from "./services/index.js";
@@ -18,10 +18,20 @@ function main(): void {
 
   const db = openDatabase(config.dbPath);
   const services = createServices(db, { timezone: config.timezone });
-  const app = createApp({ services, token: config.token, webDist: config.webDist, appDir: config.appDir });
+  const app = createApp({
+    services,
+    trustProxy: config.trustProxy,
+    version: VERSION,
+    webDist: config.webDist,
+    appDir: config.appDir,
+  });
+
+  // Until setup is done, the person reads this code from the log to prove the server is theirs.
+  const setupCode = services.auth.pendingSetupCode();
+  if (setupCode) console.log(`fudd: setup code ${setupCode}`);
 
   const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
-    console.log(`fudd api listening on http://${config.host}:${info.port} (db ${config.dbPath})`);
+    console.log(`fudd ${VERSION} listening on http://${config.host}:${info.port} (db ${config.dbPath})`);
   });
 
   let closing = false;

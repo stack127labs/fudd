@@ -34,7 +34,7 @@ The mockups are small drawings, so their pixel sizes are not used as they are. E
 
 ## Formatting
 
-- Money: `₹` then the amount with Indian digit grouping (`en-IN`), for example `₹42,380`, `₹1,00,000`. Show paise only when they are not zero, with trailing zeros removed: `₹4.2`, `₹59.75`. The per-day average is rounded to whole rupees: `₹1,766 a day`.
+- Money: the install's currency symbol (`currency` from `GET /api/session`, symbols in `docs/api.md` Currencies), then the amount. A symbol that ends in a letter is followed by a space: `₹42,380`, `$42,380`, `CHF 42,380`, `kr 42,380`. Digit grouping is Indian (`1,00,000`) for `INR`, `PKR`, `BDT` and `NPR`, and thousands (`100,000`) for every other currency. Show decimals only when they are not zero, with trailing zeros removed: `₹4.2`, `₹59.75`. The per-day average is rounded to a whole number: `₹1,766 a day`. The mockups show `₹`; every other currency follows the same layout. The big amount on the Android add screen and the web amount field show the same symbol.
 - Share: one decimal, `42.5%`.
 - Counts: `46 payments`, `1 payment`.
 - Month title: `December 2026`. Summary label and home pill: `Spent in December`.
@@ -55,6 +55,32 @@ The mockups are small drawings, so their pixel sizes are not used as they are. E
 - After any change, refresh what is on screen from the server (list, summary, home total, categories).
 - Live updates: a change made in another app (web, Android or MCP) refreshes what is on screen the same way, without the person doing anything (`GET /api/events`). Only what is shown reloads: an open editor or dialog keeps what was typed in it. The connection is open only while the app is on screen; every time it connects (app opened, back on screen, or reconnected) the app reloads once. A connection that stays silent for a minute is replaced. A live connection that fails is retried quietly and never shows a toast.
 - Amount entry: digits and one decimal point, at most 2 decimals and 9 digits before the point. An empty amount shows `0`.
+
+## Sign-in screens (no mockup; built from the existing parts)
+
+These screens exist because every install is someone's own server. They use the same fonts, colours, fields, buttons and toast as the rest of the app, and the hard rule applies: the only words on them are the ones listed here, and every error is a toast with the server's sentence.
+
+**Web**
+
+- The web app first asks `GET /api/session`. `setup: false` shows Setup; `signedIn: false` shows Sign in; otherwise the app. A `401` `unauthorized` from any later request shows Sign in again.
+- **Setup**: the page background with one centred card, styled like a dialog (it cannot be closed). The logo (orange square `f` and `fudd`) at the top, then three fields with the usual field labels: `Setup code`, `Sign-in key` (hidden text), `Currency` (a select showing code and symbol, for example `INR ₹`, `INR` chosen first), then one brand button `Start`. Enter submits. On success the app opens.
+- **Sign in**: the same card with the logo, one field `Sign-in key` (hidden text, focused) and one brand button `Sign in`. Enter submits.
+- **Settings**: a gear icon button at the right end of the top bar, after `Add payment`, opens a dialog titled `Settings` with, top to bottom: `Currency` (the same select; changing it saves at once), `Sign-in key` with a ghost button `Change`, `Keys for AI apps` with a ghost button `New` and one row per key (name, the key's first characters, a bin that deletes it at once), and in the footer a ghost button `Sign out`.
+  - `Change` opens a small dialog titled `Sign-in key` with fields `Current key` and `New key` (hidden text) and `Cancel` / `Save`.
+  - `New` opens a small dialog titled `New key` with the field `Name` and `Cancel` / `Save`. After saving, the same dialog shows the key once in a read-only field with a `Copy` button and `Done`.
+- Client-side toasts for these screens: `Enter the setup code.`, `Enter a sign-in key.`, `Enter a name.` Everything else is the server's message.
+
+**Android**
+
+- The app keeps the server address and its session token on the phone (private app storage, left out of backups). With no token it opens the **Connect** screen; with one it opens Add payment.
+- **Connect**: the logo at the top, two fields `Server address` (starts as `https://`, URL keyboard) and `Sign-in key` (hidden text), and one brand pill button `Sign in` at the bottom above the keyboard. It calls `GET /api/session` at that address, then `POST /api/sign-in` with `"app": "android"`. An address with no scheme gets `https://`. `setup: false` shows the toast `Finish setup in the browser first.`; no answer shows `Can't reach the server.`; an answer that is not fudd's shows `That address is not a fudd server.` The app never follows a redirect, so the sign-in key only goes to the address that was typed: an address that redirects (for example `http://` to `https://`) is such an answer.
+- A `401` `unauthorized` from any request forgets the token and opens Connect with the address still filled in.
+- **Sign out**: on the Categories screen's app bar, one more icon button (a door with an arrow) after the theme button. It signs out at once (`POST /api/sign-out`, then forgets the token even if that fails) and opens Connect with the address still filled in.
+- Setup, changing the sign-in key, the currency and keys for AI apps are done in the web app, which every install has.
+
+**App updates (Android)**
+
+- The app looks for a newer build in two places when it comes on screen: the official releases at `https://github.com/<repo>/releases/latest/download/android.json` (the repo is a build setting, `fudd.releaseRepo`, default `stack127labs/fudd`; at most one look every 6 hours), and its own server's `GET /api/app/android` when signed in. Both answer the same JSON. It offers the higher `versionCode` if that is above its own, downloads the APK from the same place (`…/download/fudd.apk` or `/api/app/android/apk`), checks size and SHA-256, and installs as before. A place that does not answer is skipped quietly.
 
 ## Android screens (`design/android-dark.html`, `design/android-light.html`)
 

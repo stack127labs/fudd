@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The API runs over plain HTTP on a private network. -->
+<!-- Each person runs their own server; on a home network that is often plain HTTP
+     (http://192.168.1.5:8787). An address typed without a scheme gets https://. -->
 <network-security-config xmlns:tools="http://schemas.android.com/tools">
     <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
 </network-security-config>

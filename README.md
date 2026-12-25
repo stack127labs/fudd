@@ -1,113 +1,107 @@
 # fudd
 
-A personal app to record payments and see where the money goes each month.
+**See where your money goes each month.** Add a payment in two taps, pick a category, and fudd shows the month's total and what each category took. You run it on your own server, so your payments stay with you.
+
+Status: **first public release**. It is small on purpose: payments, categories and a monthly view. No budgets, no bank sync, no accounts.
+
+![The fudd web app: the month's total, spending by category and the payment list](docs/images/web.png)
+
+<p>
+  <img src="docs/images/android-add.png" alt="The Android app's add payment screen with a number pad" width="260">
+  <img src="docs/images/android-history.png" alt="The Android app's history screen with the month's total and payments" width="260">
+</p>
+
+## What you get
+
+- **A web app and an Android app** that show the same data. A change in one shows in the other within a second, with no refresh.
+- **An MCP endpoint**, so an AI app such as Claude can add and read payments for you ("add 480 for lunch").
+- **One person, one sign-in key.** No accounts, no email. You choose the key at setup.
+- **Your currency.** Pick one of 36 at setup.
+- **One file.** Everything is in one SQLite database, and one command [backs it up](docs/self-host.md#back-up-and-restore) while fudd runs.
+- **Dark and light themes.**
+
+## Install
+
+You need a machine that stays on (a small VPS, a home server, a Raspberry Pi 4) and Docker with Compose 2.24 or newer.
+
+```sh
+git clone https://github.com/stack127labs/fudd.git && cd fudd
+docker compose up -d --build
+docker compose logs fudd | grep "setup code"
+```
+
+Open `http://127.0.0.1:8787`, enter the setup code, choose your sign-in key and your currency. That is the whole setup.
+
+The full guide is **[docs/self-host.md](docs/self-host.md)**: install without Docker, HTTPS or a private network such as Tailscale, updates, backup and restore, and what to do when you forget the sign-in key.
+
+## Android app
+
+Download `fudd.apk` from the [latest release](https://github.com/stack127labs/fudd/releases/latest) and install it. Open it, enter your server's address and your sign-in key. The app tells you when a newer version is out and installs it for you.
+
+The app needs your server to be reachable from your phone: a domain with HTTPS, or a private network.
+
+## AI apps (MCP)
+
+In the web app, open Settings and make a key under "Keys for AI apps". Then add `https://your-fudd-address/mcp` to your AI app as a remote MCP server with the header `Authorization: Bearer <your key>`. The tools are listed in [docs/api.md](docs/api.md#mcp).
+
+## How it is built
 
 | Part | Folder | What it is |
 | --- | --- | --- |
-| API + MCP | `apps/api` | Node server. Stores everything in one SQLite file. Serves the REST API at `/api`, the MCP endpoint at `POST /mcp`, and the built web app at `/`. |
-| Web app | `apps/web` | React app. Built into `apps/web/dist`, which the API serves. |
-| Android app | `apps/android` | Kotlin + Jetpack Compose app. Talks to the API. |
+| Server | `apps/api` | Node 22, TypeScript, Hono, SQLite (better-sqlite3). Serves the JSON API at `/api`, MCP at `POST /mcp` and the built web app at `/`. |
+| Web app | `apps/web` | React and TanStack Query, plain CSS. Built into `apps/web/dist`, which the server serves. |
+| Android app | `apps/android` | Kotlin and Jetpack Compose. Talks to the server's API. |
 
-All three stay in step: a change made in one app shows in the others within a second, with no refresh (`GET /api/events` in `docs/api.md`).
+- [docs/api.md](docs/api.md) is the API contract: sign-in, routes, objects, errors, MCP tools.
+- [docs/ui-rules.md](docs/ui-rules.md) is the UI rules both apps follow.
+- `design/` holds the mockups the apps are built to match.
 
-- `docs/api.md` is the API contract: routes, objects, errors and MCP tools.
-- `docs/ui-rules.md` is the UI rules for both apps.
-- `design/` holds the approved mockups. The apps are built to match them.
-
-## Setup
+## Develop
 
 Needs Node 22 and pnpm 10. The Android app also needs JDK 17 and the Android SDK (platform 36).
 
 ```sh
-cp .env.example .env        # then set FUDD_API_TOKEN to a long random value
 pnpm -C apps/api install
 pnpm -C apps/web install
+pnpm -C apps/api dev        # server with reload on http://127.0.0.1:8787; prints the setup code
+pnpm -C apps/web dev        # web app with reload; sends /api calls to the server
 ```
 
-`FUDD_API_TOKEN` is the one secret. It protects the API, the web app and MCP. Never commit `.env`.
-
-## Run for real
-
-```sh
-pnpm -C apps/web build      # writes apps/web/dist
-pnpm -C apps/api build
-pnpm -C apps/api start      # http://127.0.0.1:8787
-```
-
-Open `http://127.0.0.1:8787`. The browser asks for a user name and password: any user name, and the token as the password.
-
-The server listens on `127.0.0.1` only. Set `HOST=0.0.0.0` to reach it from other devices. The database is `apps/api/data/fudd.db`; back up that file to back up everything.
-
-## Where it runs
-
-The live copy runs on the homelab at `https://fudd.ravitejaknts.com`. The name points to the homelab's Tailscale address, so it opens only on devices connected to Tailscale. The browser asks for a user name and password: any user name, and the token as the password.
-
-| What | Where |
-| --- | --- |
-| Checkout | `homelab:/srv/data/projects/fudd` |
-| Service | systemd user unit `fudd.service` ([deploy/homelab/fudd.service](deploy/homelab/fudd.service)); starts at boot and restarts after a crash |
-| Settings | `homelab:/srv/data/projects/fudd/.env` (mode 600, not in git): `FUDD_API_TOKEN`, `HOST=100.86.117.125`, `PORT=8790`, `FUDD_TIMEZONE` |
-| Database | `homelab:/srv/data/projects/fudd/apps/api/data/fudd.db` (with its `-wal` and `-shm` files) |
-| Android builds | `homelab:/srv/data/projects/fudd/apps/api/data/app` |
-| Address | Caddy on the homelab (`/srv/docker/caddy/Caddyfile`) sends `fudd.ravitejaknts.com` to `100.86.117.125:8790` and refuses callers from outside Tailscale. DNS is an `A` record at Cloudflare, DNS only |
-
-To put a change live, push it, then run this on the MacBook Pro:
-
-```sh
-deploy/homelab/deploy.sh
-```
-
-It builds the server and the web app on the Mac (the homelab has little memory), pulls the homelab checkout to the pushed commit, copies the two build folders, installs the server's packages and restarts the service. Check it with:
-
-```sh
-ssh homelab 'XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user status fudd.service --no-pager | head -5'
-ssh homelab 'journalctl --user -u fudd.service -n 30 --no-pager'
-```
-
-## Develop
-
-```sh
-pnpm -C apps/api dev        # API with reload, port 8787
-pnpm -C apps/web dev        # web app with reload; sends /api calls to the API with the token from .env
-```
-
-Sample data, into a database file of your choice:
+Sample data, into a database file of your choice (point the server at it with `FUDD_DB_PATH`):
 
 ```sh
 pnpm -C apps/api seed:demo --db ./data/demo.db
 ```
 
-## Android
+Run it the way an install does:
 
 ```sh
-cd apps/android
-cp local.properties.example local.properties   # set sdk.dir, fudd.apiBaseUrl, fudd.apiToken
-./gradlew assembleDebug
+pnpm -C apps/web build && pnpm -C apps/api build
+pnpm -C apps/api start      # http://127.0.0.1:8787
 ```
 
-The APK is `apps/android/app/build/outputs/apk/debug/app-debug.apk`. The server address and the token are built into the APK, so do not share the file. From the emulator, the computer is `http://10.0.2.2:8787`.
-
-### Updating the app on the phone
-
-The app updates itself from the server. After changing the Android code:
-
-```sh
-cd apps/android
-JAVA_HOME=/path/to/jdk17 node publish.mjs
-```
-
-This raises the build number in `version.properties`, builds a signed release APK and puts it in `apps/api/data/app`. With `fudd.appRemote=homelab:/srv/data/projects/fudd/apps/api/data/app` in `local.properties` it also copies the build to the homelab, which is the server the phone uses. The next time the app opens on the phone it shows a download button next to the gear; one tap installs the new build.
-
-Android only accepts an update signed with the same key as the installed app. The key is `apps/android/keystore/fudd-release.jks`, with its password in `local.properties` (`fudd.storeFile`, `fudd.storePassword`, `fudd.keyAlias`, `fudd.keyPassword`). Both are git-ignored, so keep a copy somewhere safe. If the key is lost, make a new one, uninstall the app from the phone once and install the new build by hand; the data is on the server, so nothing is lost.
-
-## MCP
-
-Point an MCP client at `https://fudd.ravitejaknts.com/mcp` (Streamable HTTP; `http://127.0.0.1:8787/mcp` for a local run) with the header `Authorization: Bearer <FUDD_API_TOKEN>`. The tools are listed in `docs/api.md`. The client has to be on a device connected to Tailscale; a cloud service cannot reach this address.
-
-## Tests
+Tests:
 
 ```sh
 pnpm -C apps/api test && pnpm -C apps/api typecheck
 pnpm -C apps/web test && pnpm -C apps/web test:e2e && pnpm -C apps/web typecheck
 cd apps/android && ./gradlew testDebugUnitTest lintDebug
 ```
+
+### Android
+
+```sh
+cd apps/android
+cp local.properties.example local.properties   # set sdk.dir
+./gradlew assembleDebug
+```
+
+The APK is `apps/android/app/build/outputs/apk/debug/app-debug.apk`. From the emulator, a server on your computer is `http://10.0.2.2:8787`.
+
+Android only installs an update that is signed with the same key as the app already on the phone. So a phone with the official build cannot take a build you signed, and the other way round: uninstall first when you switch. To publish your own builds, make a signing key, set the `fudd.store*` lines in `local.properties`, set `fudd.releaseRepo` to your fork, and run `node publish.mjs`. It writes `fudd.apk` and `android.json` to `apps/android/build/release/` for a GitHub Release, and to the server's `FUDD_APP_DIR` so your own server can offer the build.
+
+## Licence
+
+fudd is free software under the [GNU Affero General Public License v3.0](LICENSE).
+
+The look of the Android app is inspired by [Buckwheat](https://github.com/danilkinkin/buckwheat). fudd shares no code with it.

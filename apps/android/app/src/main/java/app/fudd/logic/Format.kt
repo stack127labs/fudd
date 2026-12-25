@@ -32,21 +32,32 @@ object Format {
         return parts.joinToString(",") + "," + last3
     }
 
-    /** Paise to "₹42,380", "₹4.2", "₹59.75". Paise only when not zero, trailing zeros removed. */
-    fun money(minor: Long): String {
+    /** "1234567" -> "1,234,567" (thousands). Input must be digits only. */
+    fun groupThousands(digits: String): String =
+        digits.reversed().chunked(3).joinToString(",").reversed()
+
+    /** Digits grouped the way [currency] writes them. */
+    fun group(digits: String, currency: Currency): String =
+        if (currency.indianGrouping) groupIndian(digits) else groupThousands(digits)
+
+    /**
+     * Hundredths to "₹42,380", "$4.2", "CHF 59.75", "kr 1,250.5". Decimals only when not zero,
+     * trailing zeros removed. A symbol that ends in a letter gets a space.
+     */
+    fun money(minor: Long, currency: Currency): String {
         val sign = if (minor < 0) "-" else ""
         val abs = kotlin.math.abs(minor)
-        val rupees = abs / 100
-        val paise = abs % 100
-        val base = "$sign₹" + groupIndian(rupees.toString())
-        if (paise == 0L) return base
-        return base + "." + paise.toString().padStart(2, '0').trimEnd('0')
+        val whole = abs / 100
+        val cents = abs % 100
+        val base = sign + currency.prefix + group(whole.toString(), currency)
+        if (cents == 0L) return base
+        return base + "." + cents.toString().padStart(2, '0').trimEnd('0')
     }
 
-    /** Paise rounded half-up to whole rupees: 176583 -> "₹1,766". */
-    fun moneyWhole(minor: Long): String {
-        val rupees = BigDecimal.valueOf(minor).movePointLeft(2).setScale(0, RoundingMode.HALF_UP).toLong()
-        return money(rupees * 100)
+    /** Hundredths rounded half-up to a whole number: 176583 -> "₹1,766". */
+    fun moneyWhole(minor: Long, currency: Currency): String {
+        val whole = BigDecimal.valueOf(minor).movePointLeft(2).setScale(0, RoundingMode.HALF_UP).toLong()
+        return money(whole * 100, currency)
     }
 
     /** 0.4247 -> "42.5%". Always one decimal. */
@@ -88,4 +99,41 @@ object Format {
     }
 
     fun categoryCount(n: Int): String = paymentCount(n) + " this month"
+}
+
+/**
+ * The install's currency (docs/api.md, Currencies). It only decides how amounts are written;
+ * every currency keeps up to 2 decimals.
+ */
+data class Currency(val code: String, val symbol: String) {
+    /** Indian digit grouping (`1,00,000`) instead of thousands (`100,000`). */
+    val indianGrouping: Boolean get() = code in INDIAN
+
+    /** What goes before the number: the symbol, plus a space when it ends in a letter. */
+    val prefix: String get() = if (symbol.lastOrNull()?.isLetter() == true) "$symbol " else symbol
+
+    companion object {
+        private val INDIAN = setOf("INR", "PKR", "BDT", "NPR")
+
+        private val SYMBOLS = mapOf(
+            "INR" to "₹", "USD" to "$", "EUR" to "€", "GBP" to "£",
+            "JPY" to "¥", "CNY" to "¥", "AUD" to "A$", "CAD" to "C$",
+            "NZD" to "NZ$", "SGD" to "S$", "HKD" to "HK$", "CHF" to "CHF",
+            "SEK" to "kr", "NOK" to "kr", "DKK" to "kr", "PLN" to "zł",
+            "AED" to "AED", "SAR" to "SAR", "ILS" to "₪", "TRY" to "₺",
+            "ZAR" to "R", "NGN" to "₦", "KES" to "KSh", "EGP" to "E£",
+            "BRL" to "R$", "MXN" to "MX$", "IDR" to "Rp", "MYR" to "RM",
+            "PHP" to "₱", "THB" to "฿", "VND" to "₫", "KRW" to "₩",
+            "PKR" to "Rs", "BDT" to "৳", "LKR" to "Rs", "NPR" to "Rs",
+        )
+
+        val INR = Currency("INR", "₹")
+
+        /** The currency for a code from the server. A code this build does not know shows as itself. */
+        fun of(code: String?): Currency {
+            val c = code?.trim()?.uppercase().orEmpty()
+            if (c.isEmpty()) return INR
+            return Currency(c, SYMBOLS[c] ?: c)
+        }
+    }
 }

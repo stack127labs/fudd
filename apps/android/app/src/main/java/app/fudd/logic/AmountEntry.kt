@@ -38,26 +38,26 @@ object AmountEntry {
         val dot = entry.indexOf('.')
         val intPart = if (dot >= 0) entry.substring(0, dot) else entry
         val frac = if (dot >= 0) entry.substring(dot + 1) else ""
-        val rupees = intPart.ifEmpty { "0" }.toLong()
-        val paise = frac.padEnd(2, '0').take(2).toLong()
-        return rupees * 100 + paise
+        val whole = intPart.ifEmpty { "0" }.toLong()
+        val hundredths = frac.padEnd(2, '0').take(2).toLong()
+        return whole * 100 + hundredths
     }
 
     /** 89900 -> "899", 420 -> "4.2", 5975 -> "59.75", 0 -> "". */
     fun fromMinor(minor: Long): String {
         if (minor <= 0) return ""
-        val rupees = minor / 100
-        val paise = minor % 100
-        if (paise == 0L) return rupees.toString()
-        return "$rupees." + paise.toString().padStart(2, '0').trimEnd('0')
+        val whole = minor / 100
+        val hundredths = minor % 100
+        if (hundredths == 0L) return whole.toString()
+        return "$whole." + hundredths.toString().padStart(2, '0').trimEnd('0')
     }
 
-    /** What the big number shows: "" -> "0", "1234567.5" -> "12,34,567.5", "4." -> "4.". */
-    fun display(entry: String): String {
+    /** What the big number shows: "" -> "0", "1234567.5" -> "12,34,567.5" (INR), "4." -> "4.". */
+    fun display(entry: String, currency: Currency): String {
         if (entry.isEmpty()) return "0"
         val dot = entry.indexOf('.')
         val intPart = if (dot >= 0) entry.substring(0, dot) else entry
-        val grouped = Format.groupIndian(intPart.ifEmpty { "0" })
+        val grouped = Format.group(intPart.ifEmpty { "0" }, currency)
         return if (dot >= 0) grouped + entry.substring(dot) else grouped
     }
 

@@ -46,7 +46,7 @@ body {
 }
 body.modal-open { overflow: hidden; }
 
-button, input { font: inherit; color: inherit; letter-spacing: inherit; }
+button, input, select { font: inherit; color: inherit; letter-spacing: inherit; }
 button { background: none; border: 0; cursor: pointer; text-align: inherit; }
 input { background: none; border: 0; outline: 0; min-width: 0; }
 ul { list-style: none; }
@@ -55,6 +55,7 @@ ul { list-style: none; }
 input:focus-visible { outline: none; }
 
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.fill { fill: currentColor; stroke: none; }
 
 /* ---- Page ---------------------------------------------------------- */
 
@@ -75,6 +76,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .btn.text { color: var(--mute); }
 .btn.del { background: var(--danger-bg); color: var(--danger); }
 .btn svg { width: 16px; height: 16px; }
+.btn.wide { width: 100%; justify-content: center; height: 40px; border-radius: 20px; margin-top: 6px; }
 
 .body { display: flex; gap: 16px; padding: 0 0 20px; align-items: flex-start; }
 .left { width: 264px; flex: none; }
@@ -163,6 +165,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .foot .del { margin-right: auto; }
 
+/* a select in the field look (currency); the chevron sits where a field's icon would, at the end */
+.field.select { padding: 0; position: relative; }
+.field.select select { appearance: none; flex: 1; width: 100%; min-width: 0; background: none; border: 0; outline: 0; font-weight: 600; padding: 9px 34px 9px 12px; border-radius: 10px; cursor: pointer; line-height: normal; }
+.field.select select:focus-visible { outline: none; }
+.field.select option { background: var(--bg); color: var(--ink); }
+.field.select svg { position: absolute; right: 12px; pointer-events: none; }
+
 /* screen 9: categories */
 .crow { display: flex; align-items: center; gap: 12px; height: 44px; }
 .crow .mid { flex: 1; min-width: 0; }
@@ -192,6 +201,29 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .sbtn.del { color: var(--danger); background: var(--danger-bg); flex: 0 0 112px; }
 .sbtn.save { background: var(--brand); color: #fff; }
 
+/* settings: built from the dialog, field, button and row parts above (no mockup) */
+.settings-dialog, .small-dialog { max-width: 400px; }
+.settings-dialog .hd { margin-bottom: 4px; }
+.srow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+.srow .nm { font-size: 13px; font-weight: 700; }
+.srow .field { margin: 0; width: 150px; flex: none; }
+.krows { margin: -4px 0 4px; }
+.krow { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 2px 0 12px; border-left: 2px solid var(--line); }
+.krow .mid { flex: 1; min-width: 0; }
+.krow .nm { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.krow .ct { font-size: 11px; font-weight: 500; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.krow .ic-btn { color: var(--mute); }
+.krow .ic-btn svg { width: 16px; height: 16px; }
+.sfoot { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 14px; }
+.key-field { padding: 4px 4px 4px 12px; }
+.key-field input { font-weight: 700; text-overflow: ellipsis; }
+.key-field .btn { height: 30px; padding: 0 12px; border-radius: 9px; }
+
+/* setup and sign in: the page background with one card styled like a dialog */
+.gate { min-height: calc(100vh / var(--zoom, 1)); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.gate-card { width: 100%; max-width: 360px; background: var(--bg); border: 1px solid var(--line); border-radius: 20px; padding: 24px 20px 20px; box-shadow: 0 8px 32px var(--shadow); }
+.gate-card .logo { justify-content: center; margin-bottom: 20px; }
+
 /* ---- Toast --------------------------------------------------------- */
 
 .toast-host { position: fixed; right: 20px; bottom: 20px; z-index: 100; pointer-events: none; display: flex; justify-content: flex-end; }
@@ -216,7 +248,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 
   .scrim { align-items: flex-end; padding: 0; }
   .dialog { max-width: none; border-radius: 20px 20px 0 0; margin: 0; max-height: calc(92vh / var(--zoom, 1)); overflow-y: auto; }
-  .cats-dialog, .cat-editor, .dp-dialog { max-width: none; }
+  .cats-dialog, .cat-editor, .dp-dialog, .settings-dialog, .small-dialog { max-width: none; }
+  .gate { padding: 16px; }
 
   .toast-host { top: 16px; left: 16px; right: 16px; bottom: auto; justify-content: center; }
 }

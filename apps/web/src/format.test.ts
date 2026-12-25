@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CURRENCIES,
+  currencyLabel,
+  currencySymbol,
   formatCount,
   formatDateField,
   formatDayHeader,
@@ -9,28 +12,87 @@ import {
   formatShare,
   formatSpentIn,
   formatTime,
+  moneyPrefix,
 } from './format'
 
 const now = new Date(2026, 11, 24, 13, 42)
 
 describe('formatMoney', () => {
   it('uses Indian grouping', () => {
-    expect(formatMoney(4238000)).toBe('₹42,380')
-    expect(formatMoney(10000000)).toBe('₹1,00,000')
-    expect(formatMoney(1234567800)).toBe('₹1,23,45,678')
-    expect(formatMoney(0)).toBe('₹0')
-    expect(formatMoney(48000)).toBe('₹480')
+    expect(formatMoney(4238000, 'INR')).toBe('₹42,380')
+    expect(formatMoney(10000000, 'INR')).toBe('₹1,00,000')
+    expect(formatMoney(1234567800, 'INR')).toBe('₹1,23,45,678')
+    expect(formatMoney(0, 'INR')).toBe('₹0')
+    expect(formatMoney(48000, 'INR')).toBe('₹480')
   })
-  it('shows paise only when not zero, trailing zeros removed', () => {
-    expect(formatMoney(420)).toBe('₹4.2')
-    expect(formatMoney(5975)).toBe('₹59.75')
-    expect(formatMoney(5)).toBe('₹0.05')
-    expect(formatMoney(10000050)).toBe('₹1,00,000.5')
+  it('shows hundredths only when not zero, trailing zeros removed', () => {
+    expect(formatMoney(420, 'INR')).toBe('₹4.2')
+    expect(formatMoney(5975, 'INR')).toBe('₹59.75')
+    expect(formatMoney(5, 'INR')).toBe('₹0.05')
+    expect(formatMoney(10000050, 'INR')).toBe('₹1,00,000.5')
   })
-  it('rounds the per-day average to whole rupees', () => {
-    expect(formatPerDay(176583)).toBe('₹1,766 a day')
-    expect(formatPerDay(176549)).toBe('₹1,765 a day')
-    expect(formatPerDay(0)).toBe('₹0 a day')
+  it('rounds the per-day average to a whole number', () => {
+    expect(formatPerDay(176583, 'INR')).toBe('₹1,766 a day')
+    expect(formatPerDay(176549, 'INR')).toBe('₹1,765 a day')
+    expect(formatPerDay(0, 'INR')).toBe('₹0 a day')
+  })
+})
+
+describe('formatMoney in other currencies', () => {
+  it('uses thousands grouping outside INR, PKR, BDT and NPR', () => {
+    expect(formatMoney(10000000, 'USD')).toBe('$100,000')
+    expect(formatMoney(4238000, 'EUR')).toBe('€42,380')
+    expect(formatMoney(123456789900, 'JPY')).toBe('¥1,234,567,899')
+    expect(formatMoney(99900, 'GBP')).toBe('£999')
+    expect(formatMoney(100000, 'AUD')).toBe('A$1,000')
+    expect(formatMoney(0, 'USD')).toBe('$0')
+  })
+  it('uses Indian grouping for PKR, BDT and NPR too', () => {
+    expect(formatMoney(10000000, 'PKR')).toBe('Rs 1,00,000')
+    expect(formatMoney(1234567800, 'BDT')).toBe('৳1,23,45,678')
+    expect(formatMoney(10000000, 'NPR')).toBe('Rs 1,00,000')
+    // LKR shares the symbol but not the grouping.
+    expect(formatMoney(10000000, 'LKR')).toBe('Rs 100,000')
+  })
+  it('puts a space after a symbol that ends in a letter', () => {
+    expect(formatMoney(4238000, 'CHF')).toBe('CHF 42,380')
+    expect(formatMoney(4238000, 'SEK')).toBe('kr 42,380')
+    expect(formatMoney(4238000, 'PLN')).toBe('zł 42,380')
+    expect(formatMoney(4238000, 'KES')).toBe('KSh 42,380')
+    expect(formatMoney(4238000, 'AED')).toBe('AED 42,380')
+    expect(formatMoney(4238000, 'ZAR')).toBe('R 42,380')
+    expect(formatMoney(4238000, 'BRL')).toBe('R$42,380')
+    expect(formatMoney(4238000, 'EGP')).toBe('E£42,380')
+    expect(moneyPrefix('HKD')).toBe('HK$')
+    expect(moneyPrefix('IDR')).toBe('Rp ')
+  })
+  it('shows decimals only when not zero, in every currency', () => {
+    expect(formatMoney(5975, 'USD')).toBe('$59.75')
+    expect(formatMoney(420, 'CHF')).toBe('CHF 4.2')
+    expect(formatMoney(100000050, 'EUR')).toBe('€1,000,000.5')
+    expect(formatMoney(5, 'NOK')).toBe('kr 0.05')
+    expect(formatMoney(-150, 'USD')).toBe('-$1.5')
+  })
+  it('rounds the per-day average to a whole number', () => {
+    expect(formatPerDay(176583, 'USD')).toBe('$1,766 a day')
+    expect(formatPerDay(12345650, 'SEK')).toBe('kr 123,457 a day')
+  })
+})
+
+describe('currencies', () => {
+  it('has the 36 currencies of docs/api.md, INR first', () => {
+    expect(CURRENCIES).toHaveLength(36)
+    expect(CURRENCIES[0]).toEqual({ code: 'INR', symbol: '₹' })
+    expect(new Set(CURRENCIES.map((c) => c.code)).size).toBe(36)
+  })
+  it('labels the select with code and symbol', () => {
+    expect(currencyLabel('INR')).toBe('INR ₹')
+    expect(currencyLabel('NZD')).toBe('NZD NZ$')
+    expect(currencyLabel('CHF')).toBe('CHF')
+  })
+  it('falls back to the code for a currency it does not know', () => {
+    expect(currencySymbol('XYZ')).toBe('XYZ')
+    expect(formatMoney(100000, 'XYZ')).toBe('XYZ 1,000')
   })
 })
 

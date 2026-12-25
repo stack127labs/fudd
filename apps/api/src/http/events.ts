@@ -12,8 +12,14 @@ const MAX_QUEUED = 100;
  * Sends `ready` once, then `changed` after every write and `ping` while nothing changes.
  * It carries no data about the change: the app reloads what it shows. Null when too many streams are open
  * or the server is shutting down.
+ * `allowed` is asked before every message: a stream whose sign-in ended (sign-out, a key change,
+ * `reset-key`, a deleted key) is closed instead, at the latest with the next ping.
  */
-export function eventsResponse(changes: Changes, keepAliveMs: number = KEEP_ALIVE_MS): Response | null {
+export function eventsResponse(
+  changes: Changes,
+  allowed: () => boolean = () => true,
+  keepAliveMs: number = KEEP_ALIVE_MS,
+): Response | null {
   if (changes.closed || changes.size >= MAX_STREAMS) return null;
   const encoder = new TextEncoder();
   let stop = () => {};
@@ -44,6 +50,7 @@ export function eventsResponse(changes: Changes, keepAliveMs: number = KEEP_ALIV
       };
       function send(text: string): void {
         if (!open) return;
+        if (!allowed()) return end();
         if ((controller.desiredSize ?? 0) < -MAX_QUEUED) return end();
         try {
           controller.enqueue(encoder.encode(text));

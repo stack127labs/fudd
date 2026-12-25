@@ -6,12 +6,18 @@ import { isValidTimeZone } from "./time.js";
 /** `apps/api`, whether running from `src/` or `dist/`. */
 export const API_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+/** `version` from `apps/api/package.json`, reported by `GET /api/session`. */
+export const VERSION: string = (
+  JSON.parse(readFileSync(path.join(API_ROOT, "package.json"), "utf8")) as { version: string }
+).version;
+
 export interface Config {
-  token: string;
   port: number;
   host: string;
   dbPath: string;
   timezone: string;
+  /** Read the visitor's address and https from the reverse proxy's headers. */
+  trustProxy: boolean;
   webDist: string;
   /** Folder holding the published Android build. */
   appDir: string;
@@ -53,24 +59,28 @@ export function loadDotEnv(env: NodeJS.ProcessEnv = process.env, file: string = 
 
 export class ConfigError extends Error {}
 
+/** The zone the machine runs in. A container without zone data says UTC. */
+export function machineTimeZone(): string {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return zone && isValidTimeZone(zone) ? zone : "UTC";
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, dotEnvFile: string | null = ROOT_DOTENV): Config {
   if (dotEnvFile) loadDotEnv(env, dotEnvFile);
-  const token = env.FUDD_API_TOKEN ?? "";
-  if (token.trim() === "") {
-    throw new ConfigError("FUDD_API_TOKEN is not set. Set it in the environment or in the repo-root .env.");
-  }
   const port = Number(env.PORT || 8787);
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new ConfigError("PORT must be a number from 0 to 65535.");
   }
-  const timezone = env.FUDD_TIMEZONE || "Asia/Kolkata";
+  const timezone = env.FUDD_TIMEZONE || machineTimeZone();
   if (!isValidTimeZone(timezone)) throw new ConfigError(`FUDD_TIMEZONE "${timezone}" is not a known time zone.`);
+  const trust = (env.FUDD_TRUST_PROXY || "0").trim().toLowerCase();
+  if (!["0", "1", "false", "true"].includes(trust)) throw new ConfigError("FUDD_TRUST_PROXY must be 0 or 1.");
   return {
-    token,
     port,
     host: env.HOST || "127.0.0.1",
     dbPath: path.resolve(API_ROOT, env.FUDD_DB_PATH || "./data/fudd.db"),
     timezone,
+    trustProxy: trust === "1" || trust === "true",
     webDist: path.resolve(API_ROOT, env.FUDD_WEB_DIST || "../web/dist"),
     appDir: path.resolve(API_ROOT, env.FUDD_APP_DIR || "./data/app"),
   };

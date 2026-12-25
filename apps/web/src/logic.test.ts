@@ -44,7 +44,7 @@ describe('amount input', () => {
     expect(nextAmount('0.5', '0.')).toBe('0.5')
     expect(nextAmount('1,250', '')).toBe('1250')
   })
-  it('converts to and from paise', () => {
+  it('converts to and from hundredths', () => {
     expect(amountToMinor('')).toBe(0)
     expect(amountToMinor('0')).toBe(0)
     expect(amountToMinor('350')).toBe(35000)

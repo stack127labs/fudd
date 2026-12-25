@@ -27,10 +27,10 @@ export function amountToMinor(value: string): number {
 
 /** 5975 → "59.75", 420 → "4.2", 89900 → "899" */
 export function minorToAmount(minor: number): string {
-  const rupees = Math.floor(minor / 100)
-  const paise = minor % 100
-  if (paise === 0) return String(rupees)
-  return `${rupees}.${String(paise).padStart(2, '0').replace(/0+$/, '')}`
+  const whole = Math.floor(minor / 100)
+  const hundredths = minor % 100
+  if (hundredths === 0) return String(whole)
+  return `${whole}.${String(hundredths).padStart(2, '0').replace(/0+$/, '')}`
 }
 
 // ---- Months -------------------------------------------------------------

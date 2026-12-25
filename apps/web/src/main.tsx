@@ -3,10 +3,13 @@ import { createRoot } from 'react-dom/client'
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import '@fontsource-variable/manrope'
 import './styles.css'
-import { App } from './App'
+import { whenSignedOut } from './api'
+import { Gate } from './Gate'
 import { ToastProvider, showToast } from './toast'
 import { applyScale } from './scale'
 import { followChanges } from './live'
+import { markSignedOut, MUTATION_DEFAULTS, SESSION_KEY } from './session'
+import type { Session } from './types'
 
 applyScale()
 
@@ -18,22 +21,36 @@ document.addEventListener('pointerdown', () => document.documentElement.classLis
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
-    onError: (error) => showToast(error.message),
+    onError: (error) => showToast(error),
   }),
   defaultOptions: {
     queries: { retry: false, refetchOnWindowFocus: true, staleTime: 5_000 },
-    mutations: { retry: false },
+    mutations: MUTATION_DEFAULTS,
   },
 })
 
-// A change made in any app (web, Android or MCP) reloads what is on screen.
-followChanges(() => void queryClient.invalidateQueries())
+// Any `401 unauthorized` (the session ended or the key was changed elsewhere) shows Sign in again.
+whenSignedOut(() => markSignedOut(queryClient))
+
+// A change made in any app (web, Android or MCP) reloads what is on screen, the currency too.
+// The live connection is open only while signed in, so it starts and stops with the session.
+let stopLive: (() => void) | null = null
+queryClient.getQueryCache().subscribe((event) => {
+  if (event.query.queryKey[0] !== SESSION_KEY[0]) return
+  const session = queryClient.getQueryData<Session>(SESSION_KEY)
+  const signedIn = Boolean(session?.setup && session.signedIn)
+  if (signedIn && !stopLive) stopLive = followChanges(() => void queryClient.invalidateQueries())
+  if (!signedIn && stopLive) {
+    stopLive()
+    stopLive = null
+  }
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <App />
+        <Gate />
       </ToastProvider>
     </QueryClientProvider>
   </StrictMode>,
