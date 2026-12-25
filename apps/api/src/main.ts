@@ -35,12 +35,20 @@ function main(): void {
       process.exit(1);
     }, 5000);
     force.unref();
+    // Live streams never go idle; end them so the server can close.
+    services.changes.close();
     server.close(() => {
       db.close();
       console.log("fudd: stopped");
       process.exit(0);
     });
-    if ("closeIdleConnections" in server) server.closeIdleConnections();
+    if ("closeIdleConnections" in server) {
+      server.closeIdleConnections();
+      // A connection whose stream was just ended goes idle a moment later.
+      const idle = () => server.closeIdleConnections();
+      setTimeout(idle, 100).unref();
+      setTimeout(idle, 1000).unref();
+    }
   };
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));

@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -64,7 +65,8 @@ fun currentMonth(): YearMonth = YearMonth.now(deviceZone())
 
 /**
  * App-wide data shared by the screens: the categories and the current month's summary
- * (home pill and category counts). [version] goes up after every change so open screens reload.
+ * (home pill and category counts). [version] goes up after every change so open screens reload,
+ * whether the change was made here or in another app ([follow]).
  */
 class FuddStore(val api: ApiClient, private val scope: CoroutineScope) {
     private val _categories = MutableStateFlow<List<Category>?>(null)
@@ -110,8 +112,42 @@ class FuddStore(val api: ApiClient, private val scope: CoroutineScope) {
     /** Called after every successful [write]. */
     private fun changed() {
         Haptics.done()
+        reload()
+    }
+
+    /** Reloads the shared data and tells the open screens to reload theirs. */
+    private fun reload() {
         _version.value++
         refresh()
+    }
+
+    /**
+     * Live updates. Follows the server's change stream until cancelled, so run it only while
+     * the app is on screen. A change made in any app reloads what this one shows, and so does
+     * every new connection, because changes made before it was open were missed.
+     * A stream that fails is retried quietly: no toast, the next connection reloads everything.
+     */
+    suspend fun follow() {
+        var wait = RETRY_FIRST_MS
+        while (true) {
+            try {
+                api.events().collect {
+                    wait = RETRY_FIRST_MS
+                    reload()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Retried below.
+            }
+            delay(wait)
+            wait = (wait * 2).coerceAtMost(RETRY_MAX_MS)
+        }
+    }
+
+    private companion object {
+        const val RETRY_FIRST_MS = 1_000L
+        const val RETRY_MAX_MS = 30_000L
     }
 }
 

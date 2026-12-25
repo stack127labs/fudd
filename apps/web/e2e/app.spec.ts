@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ist, setupPage, type MockApi } from './mock-api'
+import { ist, live, setupPage, type MockApi } from './mock-api'
 
 let api: MockApi
 
@@ -209,6 +209,48 @@ test('creates, edits and deletes a category; its payments move to Other', async 
   await expect(row(page, 'Metro')).toContainText('Other')
   await expect(page.locator('.cat', { hasText: 'Other' })).toContainText('₹2,310')
   await expect(page.locator('.cat', { hasText: 'Medical' })).toBeVisible()
+})
+
+test('a change made in another app shows up without a reload, and typing survives it', async ({ page }) => {
+  expect(await live(page, 'ready')).toBe(1)
+  // Half-way through adding a payment here...
+  await page.getByRole('button', { name: 'Add payment' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add payment' })
+  await page.keyboard.type('250')
+  await dialog.getByLabel('Note').fill('Half typed')
+  await dialog.getByRole('radio', { name: '🛒 Groceries' }).click()
+
+  // ...the phone adds one, renames a category and deletes a payment.
+  const now = new Date().toISOString()
+  api.payments.push({ id: 'p-phone', amountMinor: 62_000, categoryId: 'tran', note: 'Cab from the phone', paidAt: ist(2026, 12, 24, 13, 30), createdAt: now, updatedAt: now })
+  api.categories.find((c) => c.id === 'food')!.name = 'Eating out'
+  const lunch = api.payments.find((p) => p.note === 'Lunch')!
+  api.payments = api.payments.filter((p) => p !== lunch)
+  api.log.length = 0
+  await live(page, 'changed')
+
+  await expect(row(page, 'Cab from the phone')).toContainText('Transport1:30 pm₹620')
+  await expect(row(page, 'Lunch')).toHaveCount(0)
+  await expect(page.locator('.sum .big')).toHaveText('₹42,520')
+  await expect(page.locator('.cat .nm').nth(2)).toHaveText('Eating out')
+  expect(api.log.some((l) => l.startsWith('GET /api/payments'))).toBe(true)
+  expect(api.log.some((l) => l.startsWith('GET /api/summary'))).toBe(true)
+  expect(api.log.some((l) => l.startsWith('GET /api/categories'))).toBe(true)
+
+  // What was being typed is still there, and saves as typed.
+  await expect(dialog.getByLabel('Amount')).toHaveValue('250')
+  await expect(dialog.getByLabel('Note')).toHaveValue('Half typed')
+  await expect(dialog.locator('.f.on')).toHaveText('🛒 Groceries')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(row(page, 'Half typed')).toContainText('₹250')
+})
+
+test('a new connection reloads, because changes before it were missed', async ({ page }) => {
+  const now = new Date().toISOString()
+  api.payments.push({ id: 'p-missed', amountMinor: 10_000, categoryId: 'food', note: 'Missed while away', paidAt: ist(2026, 12, 24, 12, 0), createdAt: now, updatedAt: now })
+  await live(page, 'ready')
+  await expect(row(page, 'Missed while away')).toContainText('₹100')
 })
 
 test('theme button switches theme and the choice survives a reload', async ({ page }) => {

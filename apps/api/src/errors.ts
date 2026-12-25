@@ -7,6 +7,7 @@ export type ErrorCode =
   | "default_category"
   | "method_not_allowed"
   | "payload_too_large"
+  | "too_many_streams"
   | "internal_error";
 
 const STATUS: Record<ErrorCode, number> = {
@@ -19,6 +20,7 @@ const STATUS: Record<ErrorCode, number> = {
   default_category: 409,
   payload_too_large: 413,
   internal_error: 500,
+  too_many_streams: 503,
 };
 
 /** An error whose message is safe to show to a person as-is. */

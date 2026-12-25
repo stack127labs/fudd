@@ -7,6 +7,7 @@ import type { Services } from "../services/index.js";
 import { parsePaidAt } from "../services/payments.js";
 import { androidApkResponse, readAndroidBuild } from "./appBuild.js";
 import { isApiPath, isAuthorized, isCrossSite } from "./auth.js";
+import { eventsResponse } from "./events.js";
 import { serveWebApp } from "./static.js";
 import {
   createCategoryBody,
@@ -158,6 +159,13 @@ export function createApp(opts: AppOptions): Hono {
 
   // Summary
   app.get("/api/summary", (c) => c.json(services.summary.month(c.req.query("month"), c.req.query("tz"))));
+
+  // Live updates: one open connection per app; a message after every write.
+  app.get("/api/events", (c) => {
+    const res = eventsResponse(services.changes);
+    if (!res) return jsonError(c, "too_many_streams", "Too many open connections.", 503, { "Retry-After": "30" });
+    return res;
+  });
 
   // The Android app updates itself from these two.
   app.get("/api/app/android", (c) => {

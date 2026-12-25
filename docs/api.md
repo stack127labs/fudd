@@ -63,6 +63,7 @@ Every error has this body, with a matching HTTP status:
 | 409 | `default_category` | Tried to delete the default category. |
 | 413 | `payload_too_large` | The request body is over the size limit. |
 | 500 | `internal_error` | Anything unexpected. The message is always `Something went wrong.` |
+| 503 | `too_many_streams` | `GET /api/events` when 32 streams are already open, or while the server is shutting down. |
 
 ## Objects
 
@@ -180,6 +181,29 @@ Body: any of `amountMinor`, `categoryId`, `note`, `paidAt`. At least one.
 - `daysCounted`: for the current month, today's day of the month in `tz`. For a past month, the number of days in it. For a future month, 0.
 - `averagePerDayMinor`: `totalMinor / daysCounted`, rounded to a whole number. 0 when `daysCounted` is 0.
 - `byCategory`: only categories with at least one payment in the month, largest `totalMinor` first, ties by category `position`. `share` is `totalMinor / month totalMinor`, rounded to 4 decimals.
+
+### `GET /api/events`
+
+Live updates. A stream of [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html) that stays open, so an app can reload when another app changes the data. The web app and the Android app each keep one open while they are on screen.
+
+```
+retry: 3000
+event: ready
+data: 0
+
+event: changed
+data: 1
+
+event: ping
+data: 1
+```
+
+- `ready`: sent once, when the stream opens. An app should reload on every `ready`, because it missed whatever changed before the stream was open.
+- `changed`: sent after every successful write to a category or a payment, whether it came through the REST routes or through MCP. It also goes to the app that made the change. It says nothing about what changed: the app reloads what it is showing. `data` is a counter with no meaning.
+- `ping`: sent every 25 seconds, so a dead connection is noticed. An app that hears nothing for a minute should reconnect.
+- Reads and failed writes send nothing.
+
+`503` `too_many_streams` when 32 streams are already open or the server is shutting down; try again later. An app must treat a stream that fails as a reason to retry quietly, never as an error to show.
 
 ### `GET /api/app/android`
 

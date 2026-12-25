@@ -6,6 +6,7 @@ import './styles.css'
 import { App } from './App'
 import { ToastProvider, showToast } from './toast'
 import { applyScale } from './scale'
+import { followChanges } from './live'
 
 applyScale()
 
@@ -24,6 +25,9 @@ const queryClient = new QueryClient({
     mutations: { retry: false },
   },
 })
+
+// A change made in any app (web, Android or MCP) reloads what is on screen.
+followChanges(() => void queryClient.invalidateQueries())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

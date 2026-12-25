@@ -82,6 +82,8 @@ export class CategoryService {
   constructor(
     private readonly db: DB,
     private readonly now: () => number,
+    /** Called after every successful write. */
+    private readonly changed: () => void = () => {},
   ) {}
 
   /** Bounds of the "last 90 days" window, in the order the SELECT expects. */
@@ -160,6 +162,7 @@ export class CategoryService {
         )
         .run(id, name, nameKey(name), emoji, color, def.position, this.now());
     })();
+    this.changed();
     return this.get(id);
   }
 
@@ -181,6 +184,7 @@ export class CategoryService {
       if (emoji !== undefined) this.db.prepare(`UPDATE categories SET emoji = ? WHERE id = ?`).run(emoji, existing.id);
       if (color !== undefined) this.db.prepare(`UPDATE categories SET color = ? WHERE id = ?`).run(color, existing.id);
     })();
+    this.changed();
     return this.get(existing.id);
   }
 
@@ -202,6 +206,7 @@ export class CategoryService {
       const setPos = this.db.prepare(`UPDATE categories SET position = ? WHERE id = ?`);
       ids.forEach((row, i) => setPos.run(i, row.id));
     })();
+    this.changed();
     return { deleted: existing, movedCount, movedTo: this.getDefault() };
   }
 }

@@ -282,5 +282,36 @@ export async function setupPage(page: Page): Promise<MockApi> {
   const api = new MockApi()
   await page.clock.setFixedTime(new Date(NOW))
   await api.install(page)
+  // Stand-in for the live change stream (GET /api/events): a test sends the events itself with `live`.
+  await page.addInitScript(() => {
+    const open: { on: Map<string, () => void> }[] = []
+    class FakeEventSource {
+      static CLOSED = 2
+      readyState = 1
+      onerror: (() => void) | null = null
+      on = new Map<string, () => void>()
+      constructor(public url: string) {
+        open.push(this)
+      }
+      addEventListener(name: string, fn: () => void) {
+        this.on.set(name, fn)
+      }
+      close() {
+        this.readyState = 2
+        open.splice(open.indexOf(this), 1)
+      }
+    }
+    const w = window as unknown as Record<string, unknown>
+    w.EventSource = FakeEventSource
+    w.__fuddLive = (name: string) => {
+      open.forEach((s) => s.on.get(name)?.())
+      return open.length
+    }
+  })
   return api
+}
+
+/** Sends one event of the live change stream to the page. Returns how many connections got it. */
+export function live(page: Page, name: 'ready' | 'changed'): Promise<number> {
+  return page.evaluate((n) => (window as unknown as { __fuddLive: (name: string) => number }).__fuddLive(n), name)
 }

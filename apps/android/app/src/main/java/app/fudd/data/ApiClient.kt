@@ -1,15 +1,22 @@
 package app.fudd.data
 
+import app.fudd.logic.EventLines
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.time.YearMonth
@@ -17,6 +24,15 @@ import java.util.concurrent.TimeUnit
 
 /** An error to show in the toast, as one short sentence. */
 class ApiException(message: String) : Exception(message)
+
+/** What the server's change stream says. */
+enum class ServerEvent {
+    /** The stream is open. Changes made before this moment were not seen, so reload. */
+    Connected,
+
+    /** Some app (this one, the web app or MCP) changed the data. */
+    Changed,
+}
 
 const val CANT_REACH = "Can't reach the server."
 const val SOMETHING_WRONG = "Something went wrong."
@@ -36,6 +52,15 @@ class ApiClient(baseUrl: String, private val token: String) {
     private val downloads = http.newBuilder()
         .readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(10, TimeUnit.MINUTES)
+        .build()
+
+    /**
+     * The change stream stays open. The server sends something every 25 seconds,
+     * so a minute of silence means the connection is dead.
+     */
+    private val streams = http.newBuilder()
+        .readTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(0, TimeUnit.SECONDS)
         .build()
 
     private val json = Json {
@@ -120,6 +145,46 @@ class ApiClient(baseUrl: String, private val token: String) {
         } catch (_: IOException) {
             throw ApiException(CANT_REACH)
         }
+    }
+
+    /**
+     * The server's change stream (`GET /api/events`). Stays open until the collector stops;
+     * ends with an [IOException] when the connection fails or the server refuses.
+     */
+    fun events(): Flow<ServerEvent> = callbackFlow {
+        val root = base ?: throw IOException("No server address.")
+        val request = Request.Builder()
+            .url(root.newBuilder().addPathSegments("api/events").build())
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "text/event-stream")
+            .build()
+        val call = streams.newCall(request)
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                close(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                try {
+                    response.use { resp ->
+                        if (resp.code != 200) throw IOException("Status ${resp.code}")
+                        val lines = EventLines()
+                        val source = resp.body.source()
+                        while (true) {
+                            val line = source.readUtf8Line() ?: break
+                            when (lines.feed(line)) {
+                                "ready" -> trySend(ServerEvent.Connected)
+                                "changed" -> trySend(ServerEvent.Changed)
+                            }
+                        }
+                    }
+                    close(IOException("The stream ended."))
+                } catch (e: Exception) {
+                    close(e)
+                }
+            }
+        })
+        awaitClose { call.cancel() }
     }
 
     private fun buildRequest(suffix: String = ""): Request? {

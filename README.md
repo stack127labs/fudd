@@ -8,6 +8,8 @@ A personal app to record payments and see where the money goes each month.
 | Web app | `apps/web` | React app. Built into `apps/web/dist`, which the API serves. |
 | Android app | `apps/android` | Kotlin + Jetpack Compose app. Talks to the API. |
 
+All three stay in step: a change made in one app shows in the others within a second, with no refresh (`GET /api/events` in `docs/api.md`).
+
 - `docs/api.md` is the API contract: routes, objects, errors and MCP tools.
 - `docs/ui-rules.md` is the UI rules for both apps.
 - `design/` holds the approved mockups. The apps are built to match them.

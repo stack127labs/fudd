@@ -53,6 +53,7 @@ The mockups are small drawings, so their pixel sizes are not used as they are. E
 - Category editor emoji choices, in this order: 🍔 🍕 ☕ 🛒 🏠 🚌 ⛽ 🧾 🛍️ 💊 🎬 ✈️ 🎁 📦. If the category's current emoji is not in the list, show it in place of the last one. Colour choices, in this order: `#F0803C` `#6FA644` `#4A86D9` `#8E6BC1` `#D9A520` `#D9588C` `#2FA39A` `#9A8F8A`. A new category starts with name empty, 🍔 and `#F0803C`.
 - Deleting a payment or a category happens at once, with no confirmation. Deleting a category moves its payments to "Other" (the server does this).
 - After any change, refresh what is on screen from the server (list, summary, home total, categories).
+- Live updates: a change made in another app (web, Android or MCP) refreshes what is on screen the same way, without the person doing anything (`GET /api/events`). Only what is shown reloads: an open editor or dialog keeps what was typed in it. The connection is open only while the app is on screen; every time it connects (app opened, back on screen, or reconnected) the app reloads once. A connection that stays silent for a minute is replaced. A live connection that fails is retried quietly and never shows a toast.
 - Amount entry: digits and one decimal point, at most 2 decimals and 9 digits before the point. An empty amount shows `0`.
 
 ## Android screens (`design/android-dark.html`, `design/android-light.html`)

@@ -14,13 +14,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.graphics.drawable.toDrawable
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import app.fudd.ui.HapticHost
 import app.fudd.ui.ToastHost
 import app.fudd.ui.nav.FuddNavHost
 import app.fudd.ui.theme.DesignScale
 import app.fudd.ui.theme.Fudd
 import app.fudd.ui.theme.FuddTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,6 +34,10 @@ class MainActivity : ComponentActivity() {
             val dark by Services.theme.dark.collectAsStateWithLifecycle()
             LaunchedEffect(dark) { applyBars(dark) }
             FuddTheme(dark) { DesignScale { Root() } }
+        }
+        // Live updates run only while the app is on screen, so they cost nothing in the background.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { Services.store.follow() }
         }
     }
 

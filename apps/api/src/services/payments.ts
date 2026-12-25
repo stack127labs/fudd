@@ -79,6 +79,8 @@ export class PaymentService {
     private readonly now: () => number,
     private readonly categories: CategoryService,
     private readonly months: MonthResolver,
+    /** Called after every successful write. */
+    private readonly changed: () => void = () => {},
   ) {}
 
   private assertCategory(categoryId: string): string {
@@ -128,6 +130,7 @@ export class PaymentService {
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(id, amount, categoryId, note, paidAt, now, now);
+    this.changed();
     return this.get(id);
   }
 
@@ -151,12 +154,14 @@ export class PaymentService {
         `UPDATE payments SET amount_minor = ?, category_id = ?, note = ?, paid_at = ?, updated_at = ? WHERE id = ?`,
       )
       .run(amount, categoryId, note, paidAt, this.now(), existing.id);
+    this.changed();
     return this.get(existing.id);
   }
 
   remove(id: string): Payment {
     const payment = this.get(id);
     this.db.prepare(`DELETE FROM payments WHERE id = ?`).run(payment.id);
+    this.changed();
     return payment;
   }
 }
