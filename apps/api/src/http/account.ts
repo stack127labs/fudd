@@ -122,8 +122,9 @@ export function registerAccountRoutes(app: Hono<AppEnv>, opts: AccountOptions): 
 
   app.post("/api/password", async (c) => {
     const sessionId = sessionOnly(c);
-    const body = parseBody(passwordBody, await readJson(c.req.raw));
+    const raw = await readJson(c.req.raw);
     stillAllowed(c);
+    const body = parseBody(passwordBody, raw);
     checkNewPassword(body.new);
     const visitor = guard(c);
     const succeeded = limiter.begin(visitor.address);
@@ -141,8 +142,9 @@ export function registerAccountRoutes(app: Hono<AppEnv>, opts: AccountOptions): 
 
   app.post("/api/keys", async (c) => {
     sessionOnly(c);
-    const body = parseBody(createKeyBody, await readJson(c.req.raw));
+    const raw = await readJson(c.req.raw);
     stillAllowed(c);
+    const body = parseBody(createKeyBody, raw);
     return c.json(auth.createKey(body.name), 201);
   });
 
@@ -157,8 +159,9 @@ export function registerAccountRoutes(app: Hono<AppEnv>, opts: AccountOptions): 
 
   app.patch("/api/settings", async (c) => {
     sessionOnly(c);
-    const body = parseBody(settingsBody, await readJson(c.req.raw));
+    const raw = await readJson(c.req.raw);
     stillAllowed(c);
+    const body = parseBody(settingsBody, raw);
     return c.json(settings.update(body));
   });
 }

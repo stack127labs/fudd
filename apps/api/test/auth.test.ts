@@ -455,6 +455,16 @@ describe("a request whose body arrives late", () => {
     expect(count("api_keys")).toBe(0);
   });
 
+  it("says sign in first, not bad input, when the late body is also wrong", async () => {
+    const pending = slow("/api/keys", {});
+    await waitForTheHeaders();
+    t.services.auth.endSession(sessionId());
+    pending.finish();
+    const res = await pending.res;
+    expect(res.status).toBe(401);
+    expect(await errorCode(res)).toBe("unauthorized");
+  });
+
   it("adds no payment for a key that was deleted meanwhile", async () => {
     const key = t.services.auth.createKey("Claude");
     const categoryId = (await t.json("GET", "/api/categories")).body.categories[0].id as string;

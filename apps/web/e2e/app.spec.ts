@@ -385,6 +385,23 @@ test('a second click on a row bin sends one delete', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
+test('on a phone the top bar is two rows: the mark and the buttons, then the month', async ({ page }) => {
+  const rows = async () => {
+    const tops = await page.locator('.top > *').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2)))
+    const [logo, month, acts] = tops
+    return { sameRow: Math.abs(logo! - acts!) <= 2, monthBelow: month! > Math.max(logo!, acts!) + 10 }
+  }
+  for (const width of [360, 390, 412, 446, 600]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(rows, { message: `at ${width}px` }).toEqual({ sameRow: true, monthBelow: true })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  }
+  // Wider than a phone, still narrow: the word is back and the bar is still two rows.
+  await page.setViewportSize({ width: 700, height: 900 })
+  await expect.poll(rows).toEqual({ sameRow: true, monthBelow: true })
+  await expect(page.locator('.logo')).toHaveCSS('font-size', '18px')
+})
+
 test('the page grows with the screen and still fits it', async ({ page }) => {
   const shot = process.env.FUDD_SCALE_SHOTS
   const zoom = () => page.evaluate(() => document.documentElement.style.getPropertyValue('zoom'))

@@ -155,15 +155,17 @@ export function createApp(opts: AppOptions): Hono<AppEnv> {
   app.get("/api/categories", (c) => c.json({ categories: services.categories.list() }));
 
   app.post("/api/categories", async (c) => {
-    const body = parseBody(createCategoryBody, await readJson(c.req.raw));
+    const raw = await readJson(c.req.raw);
     stillAllowed(c);
+    const body = parseBody(createCategoryBody, raw);
     return c.json(services.categories.create(body), 201);
   });
 
   app.patch("/api/categories/:id", async (c) => {
     const id = checkId(c.req.param("id"));
-    const body = parseBody(updateCategoryBody, await readJson(c.req.raw));
+    const raw = await readJson(c.req.raw);
     stillAllowed(c);
+    const body = parseBody(updateCategoryBody, raw);
     requireSome(body);
     return c.json(services.categories.update(id, body));
   });
@@ -185,8 +187,9 @@ export function createApp(opts: AppOptions): Hono<AppEnv> {
   });
 
   app.post("/api/payments", async (c) => {
-    const body = parseBody(createPaymentBody, await readJson(c.req.raw));
+    const raw = await readJson(c.req.raw);
     stillAllowed(c);
+    const body = parseBody(createPaymentBody, raw);
     const payment = services.payments.create({
       amountMinor: body.amountMinor,
       categoryId: body.categoryId,
@@ -198,8 +201,9 @@ export function createApp(opts: AppOptions): Hono<AppEnv> {
 
   app.patch("/api/payments/:id", async (c) => {
     const id = checkId(c.req.param("id"));
-    const body = parseBody(updatePaymentBody, await readJson(c.req.raw));
+    const raw = await readJson(c.req.raw);
     stillAllowed(c);
+    const body = parseBody(updatePaymentBody, raw);
     requireSome(body);
     const payment = services.payments.update(id, {
       amountMinor: body.amountMinor,
